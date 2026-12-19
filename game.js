@@ -1,29 +1,49 @@
 /* ==========================================================================
-   PIRÁTSKÁ VÝPRAVA ZA POKLADEM – Herní logika (Vyjmenovaná slova po P)
+   PIRÁTSKÁ VÝPRAVA ZA POKLADEM – Hlavní hra (4. třída) + Lehčí verze (3. třída)
    ========================================================================== */
 
-const GOOGLE_SHEET_URL = "";
-const VALID_ACCESS_CODES = ["LES2026", "MYTINA3", "SKOLA", "PIRAT26"];
+const GOOGLE_SHEET_URL =
+  "https://script.google.com/macros/s/AKfycbwBwg2CtPxFq96PVshc6WKBbjFENt6ezbLDys1ENKrdLiVdunr5YVYDbZRTkGBXigHnFA/exec";
 
-/* === KÓDY STANOVIŠŤ === */
 const stationCodes = { 1: "7", 2: "2", 3: "9", 4: "5", 5: "3" };
 const FINAL_CODE = "72953";
 
-/* === STAV HRY === */
 const state = {
   playerName: "Plavčík",
   classCode: "",
-  mode: "standard",
+  mode: "standard", // 'standard' | 'easy'
   completed: { 1: false, 2: false, 3: false, 4: false, 5: false },
   currentStation: 0,
   currentHint:
     "Klikni na některý z 5 přístavů na mapě ostrova. Za každý splněný úkol získáš číslici kódu k truhle pokladů!",
+  hasAttemptedCurrent: false,
   soundOn: false,
+  startTime: null,
   mistakes: 0,
+  mistakesByStation: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
   mistakeDetails: [],
+  hintsUsed: 0,
+  hintsByStation: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
 };
 
+function getModeLabel(mode) {
+  return mode === "easy" ? "3. třída (Lehčí)" : "4. třída (Plná)";
+}
+
 /* === POČÍTADLO PŘEHRÁNÍ === */
+function loadTotalPlays() {
+  if (!GOOGLE_SHEET_URL) return;
+  fetch(`${GOOGLE_SHEET_URL}?action=stats`)
+    .then((r) => r.json())
+    .then((data) => {
+      const el = document.getElementById("hub-total-plays");
+      if (el && data && data.ok) {
+        el.textContent = `⚓ Celkem plaveb: ${data.totalPlays}`;
+      }
+    })
+    .catch(() => {});
+}
+
 function trackGamePlay(modeName) {
   const storageKey = "pirati_p_play_count";
   const currentCount = Number(localStorage.getItem(storageKey) || "0") + 1;
@@ -35,19 +55,28 @@ function trackGamePlay(modeName) {
     mode: "no-cors",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      event: "start_game_pirati_p",
+      event: "start_game",
       date: new Date().toISOString(),
       name: state.playerName,
-      classCode: state.classCode,
-      mode: modeName,
-      localPlayNumber: currentCount,
+      code: state.classCode,
+      modeLabel: getModeLabel(modeName),
     }),
   }).catch(() => {});
 }
 
-/* === ZVUKOVÉ EFEKTY (Web Audio API) === */
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function getElapsedFormatted() {
+  if (!state.startTime) return "0:00";
+  const totalSec = Math.max(
+    0,
+    Math.floor((Date.now() - state.startTime) / 1000),
+  );
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
 
+/* === ZVUKY === */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function playTone(freq, type = "sine", duration = 0.18) {
   if (!state.soundOn) return;
   if (audioCtx.state === "suspended") audioCtx.resume();
@@ -65,33 +94,32 @@ function playTone(freq, type = "sine", duration = 0.18) {
   osc.start();
   osc.stop(audioCtx.currentTime + duration);
 }
-
 function playSuccess() {
   playTone(523.25, "triangle", 0.14);
   setTimeout(() => playTone(659.25, "triangle", 0.14), 120);
   setTimeout(() => playTone(783.99, "triangle", 0.25), 240);
 }
-
 function playError() {
   playTone(190, "sawtooth", 0.25);
 }
-
 function toggleSound() {
   state.soundOn = !state.soundOn;
   const btn = document.getElementById("btn-sound");
   if (btn) btn.textContent = state.soundOn ? "🔊" : "🔇";
 }
 
-function recordMistake(stationName, detail) {
+function recordMistake(stationId, stationName, detail) {
   state.mistakes++;
-  const entry = `${stationName}: ${detail}`;
-  if (!state.mistakeDetails.includes(entry)) {
-    state.mistakeDetails.push(entry);
+  if (stationId >= 1 && stationId <= 5) {
+    state.mistakesByStation[stationId] =
+      (state.mistakesByStation[stationId] || 0) + 1;
   }
+  const entry = `${stationName}: ${detail}`;
+  if (!state.mistakeDetails.includes(entry)) state.mistakeDetails.push(entry);
 }
 
-/* === PŘIHLÁŠENÍ KÓDEM A VÝBĚR HRY === */
-function verifyCodeAndOpenHub() {
+/* === PŘIHLÁŠENÍ KÓDEM === */
+async function verifyCodeAndOpenHub() {
   const nameInput = document.getElementById("player-name").value.trim();
   const codeInput = document
     .getElementById("class-code")
@@ -107,32 +135,46 @@ function verifyCodeAndOpenHub() {
     return;
   }
 
-  if (
-    VALID_ACCESS_CODES.length > 0 &&
-    !VALID_ACCESS_CODES.includes(codeInput)
-  ) {
-    if (errEl) {
-      errEl.textContent =
-        "Tento přístupový kód není platný. Zkontroluj překlepy.";
-      errEl.classList.remove("hidden");
-    }
-    return;
+  if (errEl) {
+    errEl.textContent = "Ověřuji kód na lodi...";
+    errEl.classList.remove("hidden");
   }
 
-  if (errEl) errEl.classList.add("hidden");
+  try {
+    const res = await fetch(
+      `${GOOGLE_SHEET_URL}?action=check&code=${encodeURIComponent(codeInput)}`,
+    );
+    const data = await res.json();
 
-  state.playerName = nameInput || "Plavčík";
-  state.classCode = codeInput;
+    if (!data.valid) {
+      if (errEl) {
+        errEl.textContent =
+          data.message || "Neplatný přístupový kód. Zkontroluj překlepy.";
+        errEl.classList.remove("hidden");
+      }
+      return;
+    }
 
-  sessionStorage.setItem(
-    "pirati_p_auth",
-    JSON.stringify({
-      playerName: state.playerName,
-      classCode: state.classCode,
-    }),
-  );
+    if (errEl) errEl.classList.add("hidden");
+    state.playerName = nameInput || data.name || "Plavčík";
+    state.classCode = codeInput;
 
-  openHubScreen();
+    sessionStorage.setItem(
+      "pirati_p_auth",
+      JSON.stringify({
+        playerName: state.playerName,
+        classCode: state.classCode,
+      }),
+    );
+
+    openHubScreen();
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent =
+        "Nepodařilo se spojit se serverem pro ověření kódu. Zkus to prosím znovu.";
+      errEl.classList.remove("hidden");
+    }
+  }
 }
 
 function openHubScreen() {
@@ -141,19 +183,15 @@ function openHubScreen() {
   document.getElementById("screen-station").classList.add("hidden");
   document.getElementById("screen-victory").classList.add("hidden");
   document.getElementById("top-bar").classList.add("hidden");
-
-  const guideWidget = document.getElementById("guide-widget");
-  if (guideWidget) guideWidget.classList.add("hidden");
-
-  const hubBtn = document.getElementById("hub-floating-btn");
-  if (hubBtn) hubBtn.classList.add("hidden");
+  document.getElementById("guide-widget")?.classList.add("hidden");
+  document.getElementById("hub-floating-btn")?.classList.add("hidden");
 
   const hubBadge = document.getElementById("hub-user-badge");
-  if (hubBadge) {
+  if (hubBadge)
     hubBadge.textContent = `⚓ ${state.playerName} • Kód: ${state.classCode}`;
-  }
 
   document.getElementById("screen-hub").classList.remove("hidden");
+  loadTotalPlays();
 }
 
 function logoutToLogin() {
@@ -165,15 +203,18 @@ function logoutToLogin() {
 function resetGameProgress() {
   state.completed = { 1: false, 2: false, 3: false, 4: false, 5: false };
   state.currentStation = 0;
+  state.startTime = Date.now();
   state.mistakes = 0;
+  state.mistakesByStation = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   state.mistakeDetails = [];
+  state.hintsUsed = 0;
+  state.hintsByStation = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 
   for (let i = 1; i <= 5; i++) {
     const pin = document.getElementById(`pin-${i}`);
     if (pin) {
       pin.classList.remove("done");
-      const chk = pin.querySelector(".pin-check");
-      if (chk) chk.classList.add("hidden");
+      pin.querySelector(".pin-check")?.classList.add("hidden");
     }
     const digitEl = document.getElementById(`digit-${i}`);
     if (digitEl) {
@@ -181,7 +222,6 @@ function resetGameProgress() {
       digitEl.classList.remove("unlocked");
     }
   }
-
   const chestPin = document.getElementById("pin-chest");
   if (chestPin) {
     chestPin.classList.add("locked");
@@ -196,57 +236,43 @@ function launchEscapeGame(mode = "standard") {
 
   const badge = document.getElementById("player-badge");
   if (badge) {
-    badge.textContent = `${state.playerName} (${state.classCode})`;
+    badge.textContent = `${state.playerName} (${mode === "easy" ? "3. tř." : "4. tř."})`;
   }
-
   const soundBtn = document.getElementById("btn-sound");
-  if (soundBtn) {
-    soundBtn.textContent = state.soundOn ? "🔊" : "🔇";
-  }
+  if (soundBtn) soundBtn.textContent = state.soundOn ? "🔊" : "🔇";
 
   document.getElementById("screen-hub").classList.add("hidden");
   document.getElementById("top-bar").classList.remove("hidden");
-
-  const hubBtn = document.getElementById("hub-floating-btn");
-  if (hubBtn) hubBtn.classList.remove("hidden");
+  document.getElementById("hub-floating-btn")?.classList.remove("hidden");
 
   showMap();
   playSuccess();
 }
 
-/* === OPUŠTĚNÍ ROZEHRANÉ HRY ZPĚT NA VÝBĚR === */
 function confirmLeaveGame() {
-  const modal = document.getElementById("modal-leave-game");
-  if (modal) modal.classList.remove("hidden");
+  document.getElementById("modal-leave-game")?.classList.remove("hidden");
 }
-
 function closeLeaveModal() {
-  const modal = document.getElementById("modal-leave-game");
-  if (modal) modal.classList.add("hidden");
+  document.getElementById("modal-leave-game")?.classList.add("hidden");
 }
-
 function goToHubNow() {
   closeLeaveModal();
   resetGameProgress();
   openHubScreen();
 }
 
-/* === NAVIGACE MEZI OBRAZOVKAMI === */
+/* === MAPA A STANOVIŠTĚ === */
 function showMap() {
   state.currentStation = 0;
+  state.hasAttemptedCurrent = true;
   state.currentHint =
     "Klikni na některý z 5 přístavů na mapě ostrova. Za každý splněný úkol se ti nahoře odemkne jedna číslice kódu k truhle pokladů!";
   document.getElementById("screen-station").classList.add("hidden");
   document.getElementById("screen-victory").classList.add("hidden");
   document.getElementById("screen-map").classList.remove("hidden");
-
-  const backBtn = document.getElementById("btn-back-map");
-  const guideWidget = document.getElementById("guide-widget");
-  if (guideWidget) guideWidget.classList.remove("hidden");
-
-  const bubble = document.getElementById("guide-bubble");
-  if (bubble) bubble.classList.add("hidden");
-  if (backBtn) backBtn.classList.add("invisible-slot");
+  document.getElementById("guide-widget")?.classList.remove("hidden");
+  document.getElementById("guide-bubble")?.classList.add("hidden");
+  document.getElementById("btn-back-map")?.classList.add("invisible-slot");
 
   let count = 0;
   for (let i = 1; i <= 5; i++) {
@@ -256,8 +282,7 @@ function showMap() {
       count++;
       if (pin) {
         pin.classList.add("done");
-        const chk = pin.querySelector(".pin-check");
-        if (chk) chk.classList.remove("hidden");
+        pin.querySelector(".pin-check")?.classList.remove("hidden");
       }
       if (digitEl) {
         digitEl.textContent = stationCodes[i];
@@ -268,17 +293,12 @@ function showMap() {
 
   const chestPin = document.getElementById("pin-chest");
   const chestLabel = document.getElementById("chest-label");
-  const hintEl = document.getElementById("guide-hint");
-
   if (count === 5) {
-    if (chestPin) {
-      chestPin.classList.remove("locked");
-      chestPin.classList.add("ready");
-    }
+    chestPin?.classList.remove("locked");
+    chestPin?.classList.add("ready");
     if (chestLabel) chestLabel.textContent = "🔓 Odemknout poklad! (5/5)";
-    if (hintEl)
-      hintEl.textContent =
-        "Kráá! Máš všech 5 číslic kódu (7-2-9-5-3). Klikni na truhlu pokladů a odemkni ji!";
+    state.currentHint =
+      "Kráá! Máš všech 5 číslic kódu (7-2-9-5-3). Klikni na truhlu pokladů a odemkni ji!";
   } else {
     if (chestLabel) chestLabel.textContent = `🔒 Truhla pokladů (${count}/5)`;
   }
@@ -294,14 +314,13 @@ function completeStation(id) {
   playSuccess();
 
   const box = document.getElementById("station-feedback");
-  if (box) {
-    box.innerHTML = `
-      <div>🎉 Skvělá trefa! Získal jsi číslici <strong>${stationCodes[id]}</strong> do kódu k truhle pokladů!</div>
-      <button class="btn-primary" style="margin-top: 12px;" onclick="showMap()">Zpět na mapu ostrova ⛵</button>
-    `;
-    box.className = "feedback-box ok";
-    box.classList.remove("hidden");
-  }
+  if (!box) return;
+  box.innerHTML = `
+    <div>🎉 Skvělá trefa! Získal jsi číslici <strong>${stationCodes[id]}</strong> do kódu k truhle pokladů!</div>
+    <button class="btn-primary" style="margin-top: 10px;" onclick="showMap()">Zpět na mapu ostrova ⛵</button>
+  `;
+  box.className = "feedback-box ok";
+  box.classList.remove("hidden");
 }
 
 function showFeedback(text, isOk) {
@@ -312,59 +331,58 @@ function showFeedback(text, isOk) {
   box.classList.remove("hidden");
 }
 
-/* === OTEVŘENÍ JEDNOTLIVÝCH STANOVIŠŤ (KAŽDÉ S VLASTNÍM ATMOSFÉRICKÝM POZADÍM) === */
 const stationConfigs = {
   1: {
     title: "1. Pirátská děla v přístavu",
     desc: "Namiř pirátské dělo a tref plachtu se slovem, které správně patří do věty!",
-    bg: "linear-gradient(160deg, #0c4a6e 0%, #0369a1 55%, #075985 100%)",
+    bg: "images/stanoviste-1.jpg",
   },
   2: {
     title: "2. Lodní podpalubí se sudy",
     desc: "Roztřiď zásoby ze sudů! Přetáhni kartičky do správných lodních sudů nebo je hoď přes palubu.",
-    bg: "linear-gradient(160deg, #451a03 0%, #78350f 55%, #3b1704 100%)",
+    bg: "images/stanoviste-2.jpg",
   },
   3: {
     title: "3. Plavba úžinou nebezpečných útesů",
     desc: "Kormidluj loď správným směrem! Vyber pravopisně bezchybnou větu a vyhni se útesům.",
-    bg: "linear-gradient(160deg, #064e3b 0%, #0f766e 55%, #115e59 100%)",
+    bg: "images/stanoviste-3.jpg",
   },
   4: {
-    title: "4. Lodní deník kapitána Pýchače",
-    desc: "V každém zápisu v lodním deníku jsou 4 pravopisné chyby. Klikni na ně a oprav je!",
-    bg: "linear-gradient(160deg, #422006 0%, #713f12 55%, #361904 100%)",
+    title: "4. Lodní deník kapitána Pyska",
+    desc: "Najdi všechny pravopisné chyby v lodním deníku, klikni na ně a oprav je!",
+    bg: "images/stanoviste-4.jpg",
   },
   5: {
     title: "5. Pirátské přesmyčky z láhve",
-    desc: "Rozlušti zpřeházená písmena ze staré láhve a napiš správně vyjmenované nebo příbuzné slovo po P!",
-    bg: "linear-gradient(160deg, #1e1b4b 0%, #312e81 55%, #1e3a8a 100%)",
+    desc: "Klikáním na písmena poskládej správně vyjmenované nebo příbuzné slovo po P!",
+    bg: "images/stanoviste-5.jpg",
   },
 };
 
 function openStation(id) {
-  const backBtn = document.getElementById("btn-back-map");
   const guideWidget = document.getElementById("guide-widget");
-  if (guideWidget) guideWidget.classList.remove("hidden");
+  if (guideWidget) {
+    if (id === 2) guideWidget.classList.add("hidden");
+    else guideWidget.classList.remove("hidden");
+  }
+  document.getElementById("guide-bubble")?.classList.add("hidden");
+  document.getElementById("btn-back-map")?.classList.remove("invisible-slot");
 
-  const bubble = document.getElementById("guide-bubble");
-  if (bubble) bubble.classList.add("hidden");
-
-  if (backBtn) backBtn.classList.remove("invisible-slot");
   state.currentStation = id;
+  state.hasAttemptedCurrent = false;
   const cfg = stationConfigs[id];
   if (!cfg) return;
 
   document.getElementById("screen-map").classList.add("hidden");
   document.getElementById("screen-station").classList.remove("hidden");
   document.getElementById("station-feedback").classList.add("hidden");
-
   document.getElementById("station-title").textContent = cfg.title;
   document.getElementById("station-desc").textContent = cfg.desc;
-  document.getElementById("station-bg").style.background = cfg.bg;
+  document.getElementById("station-bg").style.backgroundImage =
+    `url('${cfg.bg}')`;
 
   const body = document.getElementById("station-body");
   body.innerHTML = "";
-
   if (id === 1) renderCannon(body);
   if (id === 2) renderBarrels(body);
   if (id === 3) renderVoyage(body);
@@ -372,9 +390,9 @@ function openStation(id) {
   if (id === 5) renderCiphers(body);
 }
 
-/* === MINIHRA 1: PIRÁTSKÁ DĚLA V PŘÍSTAVU (15 VĚT – VÝZNAMOVÉ DVOJICE PO P) === */
+/* === 1. PIRÁTSKÁ DĚLA (8 lehčí / 15 plná) === */
 function renderCannon(container) {
-  const questions = [
+  const allQuestions = [
     {
       sentence: "Na slunném palouku se vyhříval beznohý ještěr ___.",
       options: ["slepýš", "slepíš"],
@@ -424,7 +442,8 @@ function renderCannon(container) {
       hint: "„Pykat“ (nést trest za chybu) je vyjmenované slovo po P → tvrdé Y.",
     },
     {
-      sentence: "Děti hrály v přístavu na schovávanou a Honzík šel ___ ke stěžni.",
+      sentence:
+        "Děti hrály v přístavu na schovávanou a Honzík šel ___ ke stěžni.",
       options: ["pykat", "píkat"],
       correct: "píkat",
       hint: "„Píkat“ (počítat při hře na schovávanou) se píše s měkkým Í.",
@@ -466,11 +485,14 @@ function renderCannon(container) {
       hint: "„Sudokopytník“ souvisí s vyjmenovaným slovem KOPYTO → tvrdé Y.",
     },
   ];
+  const questions =
+    state.mode === "easy" ? allQuestions.slice(0, 8) : allQuestions;
   let idx = 0;
 
   function draw() {
     const q = questions[idx];
     state.currentHint = q.hint;
+    state.hasAttemptedCurrent = false;
     container.innerHTML = `
       <div class="cannon-arena">
         <div class="cannon-sentence-card">
@@ -485,14 +507,12 @@ function renderCannon(container) {
               <span class="target-sail">⛵</span>
               <span class="target-word">${opt}</span>
               <span class="target-sub">💥 Vystřelit na plachtu</span>
-            </button>
-          `,
+            </button>`,
             )
             .join("")}
         </div>
         <div class="cannon-deck">💣 Pirátské dělo nabito • Vyber správný cíl!</div>
-      </div>
-    `;
+      </div>`;
     container.querySelectorAll(".ship-target-btn").forEach((btn) => {
       btn.onclick = () => {
         if (btn.dataset.val === q.correct) {
@@ -505,26 +525,51 @@ function renderCannon(container) {
             completeStation(1);
           }
         } else {
+          state.hasAttemptedCurrent = true;
           recordMistake(
+            1,
             "1. Pirátská děla",
             `ve větě „${q.sentence}“ patří slovo „${q.correct}“`,
           );
           playError();
           showFeedback(
-            "Dělová koule minula cíl! Zkus druhou plachtu (nebo klikni na papouška Pepu vpravo dole).",
+            "Dělová koule minula cíl! Zkus druhou plachtu (nebo klikni na papouška Pepu).",
             false,
           );
         }
       };
     });
   }
-
   draw();
 }
 
-/* === MINIHRA 2: LODNÍ PODPALUBÍ SE SUDY + PŘES PALUBU (2 KOLA) === */
+/* === 2. LODNÍ PODPALUBÍ (lehčí: 10 kartiček / 5 sudů / 2 chytáky) === */
 function renderBarrels(container) {
-  const rounds = [
+  const easyRounds = [
+    {
+      title: "Lehčí verze: 5 sudů + 2 chytáky přes palubu",
+      chests: [
+        { id: "PYSCHA", title: "1. PÝCHA", items: [] },
+        { id: "PYTEL", title: "2. PYTEL", items: [] },
+        { id: "NETOPYR", title: "3. NETOPÝR", items: [] },
+        { id: "SLEPYS", title: "4. SLEPÝŠ", items: [] },
+        { id: "KOPYTO", title: "5. KOPYTO", items: [] },
+      ],
+      words: [
+        { text: "pyšný", target: "PYSCHA" },
+        { text: "přepych", target: "PYSCHA" },
+        { text: "pytlík", target: "PYTEL" },
+        { text: "pytlák", target: "PYTEL" },
+        { text: "netopýří", target: "NETOPYR" },
+        { text: "slepýšek", target: "SLEPYS" },
+        { text: "kopýtko", target: "KOPYTO" },
+        { text: "sudokopytník", target: "KOPYTO" },
+        { text: "písek", target: "TRAP" },
+        { text: "pírko", target: "TRAP" },
+      ],
+    },
+  ];
+  const standardRounds = [
     {
       title: "1. část: První pětice vyjmenovaných slov po P",
       chests: [
@@ -535,20 +580,20 @@ function renderBarrels(container) {
         { id: "SLEPYS", title: "5. SLEPÝŠ", items: [] },
       ],
       words: [
-        { text: "pyšný", target: "PYSCHA", hint: "„pyšný“ souvisí se slovem PÝCHA → sud PÝCHA." },
-        { text: "přepych", target: "PYSCHA", hint: "„přepych“ (velký luxus) patří do sudu PÝCHA." },
-        { text: "pytlík", target: "PYTEL", hint: "„pytlík“ je malý pytel → sud PYTEL." },
-        { text: "pytlák", target: "PYTEL", hint: "„pytlák“ souvisí se slovem pytel → sud PYTEL." },
-        { text: "ptakopysk", target: "PYSK", hint: "„ptakopysk“ má pysk jako zobák → sud PYSK." },
-        { text: "pyskatý", target: "PYSK", hint: "„pyskatý“ (s velkými pysky) → sud PYSK." },
-        { text: "netopýří", target: "NETOPYR", hint: "„netopýří“ patří do sudu NETOPÝR." },
-        { text: "netopýrek", target: "NETOPYR", hint: "„netopýrek“ je malý netopýr → sud NETOPÝR." },
-        { text: "slepýší", target: "SLEPYS", hint: "„slepýší“ souvisí se slepýšem → sud SLEPÝŠ." },
-        { text: "slepýšek", target: "SLEPYS", hint: "„slepýšek“ je malý slepýš → sud SLEPÝŠ." },
-        { text: "píchat", target: "TRAP", hint: "Chyták! „píchat“ (měkké Í) nesouvisí s pýchou → hoď ho přes palubu!" },
-        { text: "pískat", target: "TRAP", hint: "Chyták! „pískat“ (měkké Í) nesouvisí s pyskem → hoď ho přes palubu!" },
-        { text: "slepíš", target: "TRAP", hint: "Chyták! „slepíš“ papír (měkké Í) nesouvisí se slepýšem → hoď ho přes palubu!" },
-        { text: "pírko", target: "TRAP", hint: "Chyták! Ptačí „pírko“ (měkké Í) nepatří do žádného sudu → hoď ho přes palubu!" },
+        { text: "pyšný", target: "PYSCHA" },
+        { text: "přepych", target: "PYSCHA" },
+        { text: "pytlík", target: "PYTEL" },
+        { text: "pytlák", target: "PYTEL" },
+        { text: "ptakopysk", target: "PYSK" },
+        { text: "pyskatý", target: "PYSK" },
+        { text: "netopýří", target: "NETOPYR" },
+        { text: "netopýrek", target: "NETOPYR" },
+        { text: "slepýší", target: "SLEPYS" },
+        { text: "slepýšek", target: "SLEPYS" },
+        { text: "píchat", target: "TRAP" },
+        { text: "pískat", target: "TRAP" },
+        { text: "slepíš", target: "TRAP" },
+        { text: "pírko", target: "TRAP" },
       ],
     },
     {
@@ -561,37 +606,29 @@ function renderBarrels(container) {
         { id: "ZPYTOVAT", title: "5. ZPYTOVAT", items: [] },
       ],
       words: [
-        { text: "opylovat", target: "PYL", hint: "„opylovat“ květy souvisí se slovem pyl → sud PYL." },
-        { text: "pylový", target: "PYL", hint: "„pylový“ patří do sudu PYL." },
-        { text: "kopýtko", target: "KOPYTO", hint: "„kopýtko“ je malé kopyto → sud KOPYTO." },
-        { text: "sudokopytník", target: "KOPYTO", hint: "„sudokopytník“ (zvíře s kopyty) → sud KOPYTO." },
-        { text: "klopýtnutí", target: "KLOPYTAT", hint: "„klopýtnutí“ patří do sudu KLOPÝTAT." },
-        { text: "neklopýtej", target: "KLOPYTAT", hint: "„neklopýtej“ souvisí se slovem klopýtat → sud KLOPÝTAT." },
-        { text: "třpytivý", target: "TRPYTIT", hint: "„třpytivý“ (lesklý) patří do sudu TŘPYTIT SE." },
-        { text: "třpytka", target: "TRPYTIT", hint: "„třpytka“ se třpytí → sud TŘPYTIT SE." },
-        { text: "zpytování", target: "ZPYTOVAT", hint: "„zpytování“ patří do sudu ZPYTOVAT." },
-        { text: "nevyzpytatelný", target: "ZPYTOVAT", hint: "„nevyzpytatelný“ souvisí se slovem zpytovat → sud ZPYTOVAT." },
-        { text: "pilník", target: "TRAP", hint: "Chyták! „pilník“ (měkké I) nesouvisí s pylem → hoď ho přes palubu!" },
-        { text: "pít", target: "TRAP", hint: "Chyták! „pít“ vodu (měkké Í) není vyjmenované slovo → hoď ho přes palubu!" },
-        { text: "písek", target: "TRAP", hint: "Chyták! „písek“ (měkké Í) nepatří do žádného sudu → hoď ho přes palubu!" },
-        { text: "píseň", target: "TRAP", hint: "Chyták! „píseň“ (měkké Í) není vyjmenované slovo po P → hoď ho přes palubu!" },
+        { text: "opylovat", target: "PYL" },
+        { text: "pylový", target: "PYL" },
+        { text: "kopýtko", target: "KOPYTO" },
+        { text: "sudokopytník", target: "KOPYTO" },
+        { text: "klopýtnutí", target: "KLOPYTAT" },
+        { text: "neklopýtej", target: "KLOPYTAT" },
+        { text: "třpytivý", target: "TRPYTIT" },
+        { text: "třpytka", target: "TRPYTIT" },
+        { text: "zpytování", target: "ZPYTOVAT" },
+        { text: "nevyzpytatelný", target: "ZPYTOVAT" },
+        { text: "pilník", target: "TRAP" },
+        { text: "pít", target: "TRAP" },
+        { text: "písek", target: "TRAP" },
+        { text: "píseň", target: "TRAP" },
       ],
     },
   ];
-
+  const rounds = state.mode === "easy" ? easyRounds : standardRounds;
   rounds.forEach((r) => r.words.sort(() => Math.random() - 0.5));
 
   let roundIdx = 0;
   let trapItems = [];
   let selectedWordIdx = null;
-
-  function updateHint() {
-    const r = rounds[roundIdx];
-    const nextWord = r.words.find((w) => !w.done);
-    if (nextWord) {
-      state.currentHint = `Kartička „${nextWord.text}“: ${nextWord.hint}`;
-    }
-  }
 
   function handlePlace(wordIdx, targetId) {
     const r = rounds[roundIdx];
@@ -601,13 +638,8 @@ function renderBarrels(container) {
     if (word.target === targetId) {
       word.done = true;
       selectedWordIdx = null;
-      if (targetId === "TRAP") {
-        trapItems.push(word.text);
-      } else {
-        const chest = r.chests.find((c) => c.id === targetId);
-        if (chest) chest.items.push(word.text);
-      }
-      document.getElementById("station-feedback").classList.add("hidden");
+      if (targetId === "TRAP") trapItems.push(word.text);
+      else r.chests.find((c) => c.id === targetId)?.items.push(word.text);
       playSuccess();
 
       if (r.words.every((w) => w.done)) {
@@ -616,107 +648,65 @@ function renderBarrels(container) {
           trapItems = [];
           draw();
           showFeedback(
-            "Skvěle! První pětice sudů je naplněná. Teď druhá pětice slov po P!",
+            "Skvěle! První pětice sudů je plná. Teď druhá pětice slov po P!",
             true,
           );
         } else {
-          drawFinished();
+          container.innerHTML = `<div class="cannon-sentence-card" style="margin-bottom:0;"><div class="step-counter">Hotovo: ${rounds.length}/${rounds.length}</div><div>Výborně! Roztřídil jsi všechny zásoby!</div></div>`;
           completeStation(2);
         }
       } else {
         draw();
+        showFeedback(
+          `✅ Správně! Kartička „${word.text}“ je na svém místě.`,
+          true,
+        );
       }
     } else {
       recordMistake(
+        2,
         "2. Lodní podpalubí",
         `slovo „${word.text}“ nepatří do zvoleného sudu`,
       );
       playError();
-      if (word.target === "TRAP") {
-        showFeedback(
-          `Pozor! Slovo „${word.text}“ je chyták a nepatří do žádného sudu. Hoď ho přes palubu do moře!`,
-          false,
-        );
-      } else {
-        showFeedback(
-          `Slovo „${word.text}“ do tohoto sudu nepatří! Zkus jiný sud.`,
-          false,
-        );
-      }
+      showFeedback(
+        word.target === "TRAP"
+          ? `❌ Špatně! „${word.text}“ je chyták – hoď ho přes palubu!`
+          : `❌ Špatně! Slovo „${word.text}“ do tohoto sudu nepatří.`,
+        false,
+      );
     }
-  }
-
-  function drawFinished() {
-    container.innerHTML = `
-      <div class="cannon-sentence-card" style="margin-bottom: 0;">
-        <div class="step-counter">Hotovo: 2 / 2 náklady sudů</div>
-        <div>Výborně! Roztřídil jsi všechny zásoby v podpalubí bez jediné chyby!</div>
-      </div>
-    `;
   }
 
   function draw() {
     const r = rounds[roundIdx];
-    updateHint();
     const remaining = r.words.filter((w) => !w.done).length;
-
     container.innerHTML = `
-      <div style="text-align: center; margin-bottom: 8px;">
-        <span class="step-counter">Náklad ${roundIdx + 1} / ${rounds.length} (${r.title}) • Zbývá kartiček: ${remaining}</span>
+      <div style="text-align:center; margin-bottom:8px;">
+        <span class="step-counter">Náklad ${roundIdx + 1}/${rounds.length} (${r.title}) • Zbývá: ${remaining}</span>
       </div>
-
-      <div class="drag-words-pool" id="words-pool">
-        ${r.words
-          .map((w, i) =>
-            w.done
-              ? ""
-              : `
-          <div class="drag-card ${selectedWordIdx === i ? "selected-card" : ""}" draggable="true" data-i="${i}">
-            🪙 ${w.text}
-          </div>
-        `,
-          )
-          .join("")}
+      <div class="drag-words-pool">
+        ${r.words.map((w, i) => (w.done ? "" : `<div class="drag-card ${selectedWordIdx === i ? "selected-card" : ""}" draggable="true" data-i="${i}">🪙 ${w.text}</div>`)).join("")}
       </div>
-
       <div class="five-chests-row">
-        ${r.chests
-          .map(
-            (c) => `
-          <div class="chest-dropzone chest-mini" data-target="${c.id}">
-            <div class="chest-emoji-icon">🛢️</div>
-            <h4>${c.title}</h4>
-            <div class="chest-items">
-              ${c.items.map((t) => `<span class="sorted-badge">${t}</span>`).join("")}
-            </div>
-          </div>
-        `,
-          )
-          .join("")}
+        ${r.chests.map((c) => `<div class="chest-dropzone chest-mini" data-target="${c.id}"><div class="chest-emoji-icon">🛢️</div><h4>${c.title}</h4><div class="chest-items">${c.items.map((t) => `<span class="sorted-badge">${t}</span>`).join("")}</div></div>`).join("")}
       </div>
-
       <div class="chest-dropzone trap-zone" data-target="TRAP">
         <div class="trap-header">🌊 <strong>Přes palubu (nepříbuzná slova)</strong> – sem odlož chytáky s měkkým I/Í</div>
-        <div class="chest-items">
-          ${trapItems.map((t) => `<span class="trap-badge">${t}</span>`).join("")}
-        </div>
-      </div>
-    `;
+        <div class="chest-items">${trapItems.map((t) => `<span class="trap-badge">${t}</span>`).join("")}</div>
+      </div>`;
 
     container.querySelectorAll(".drag-card").forEach((card) => {
       const idx = Number(card.dataset.i);
-
       card.addEventListener("click", () => {
         selectedWordIdx = selectedWordIdx === idx ? null : idx;
         draw();
       });
-
       card.addEventListener("dragstart", (e) => {
         e.dataTransfer.setData("text/plain", String(idx));
         card.classList.add("dragging");
       });
       card.addEventListener("dragend", () => card.classList.remove("dragging"));
-
       let activeTouch = false;
       card.addEventListener(
         "touchstart",
@@ -731,20 +721,17 @@ function renderBarrels(container) {
         activeTouch = false;
         card.classList.remove("dragging");
         const touch = e.changedTouches[0];
-        const targetEl = document.elementFromPoint(
-          touch.clientX,
-          touch.clientY,
-        );
-        const zone = targetEl ? targetEl.closest(".chest-dropzone") : null;
+        const zone = document
+          .elementFromPoint(touch.clientX, touch.clientY)
+          ?.closest(".chest-dropzone");
         if (zone) handlePlace(idx, zone.dataset.target);
       });
     });
 
     container.querySelectorAll(".chest-dropzone").forEach((zone) => {
       zone.addEventListener("click", () => {
-        if (selectedWordIdx !== null) {
+        if (selectedWordIdx !== null)
           handlePlace(selectedWordIdx, zone.dataset.target);
-        }
       });
       zone.addEventListener("dragover", (e) => {
         e.preventDefault();
@@ -756,193 +743,272 @@ function renderBarrels(container) {
       zone.addEventListener("drop", (e) => {
         e.preventDefault();
         zone.classList.remove("drag-over");
-        const idx = Number(e.dataTransfer.getData("text/plain"));
-        handlePlace(idx, zone.dataset.target);
+        handlePlace(
+          Number(e.dataTransfer.getData("text/plain")),
+          zone.dataset.target,
+        );
       });
     });
   }
-
   draw();
 }
 
-/* === MINIHRA 3: PLAVBA ÚŽINOU ÚTESŮ (15 KROKŮ, CHOBOTNICE + KROK ZPĚT) === */
+/* === 3. PLAVBA ÚŽINOU ÚTESŮ (8 lehčí / 15 plná) === */
 function renderVoyage(container) {
-  const pathCoords = [
-    [0, 0],
-    [1, 0],
-    [2, 0],
-    [3, 0],
-    [4, 0],
-    [4, 1],
-    [3, 1],
-    [2, 1],
-    [1, 1],
+  const fullPathCoords = [
     [0, 1],
-    [0, 2],
+    [1, 1],
+    [1, 2],
+    [1, 3],
+    [1, 4],
+    [2, 4],
+    [3, 4],
+    [3, 3],
+    [3, 2],
+    [3, 1],
+    [4, 1],
+    [5, 1],
+    [5, 2],
+    [5, 3],
+    [6, 3],
+    [7, 3],
+  ];
+  const easyPathCoords = [
+    [0, 1],
+    [1, 1],
     [1, 2],
     [2, 2],
     [3, 2],
     [4, 2],
-    [4, 3],
+    [5, 2],
+    [6, 2],
+    [7, 2],
   ];
-
-  const steps = [
+  const allSteps = [
     {
       prompt: "1. Kormidluj! Vyber pravopisně správnou větu:",
-      good: { label: "Na hladině zátoky se třpytila ranní sluneční záře.", hint: "„třpytila“ (TŘPYTIT SE) → tvrdé Y." },
-      bad: { label: "Zlaté mince se třpitily na dně truhly.", hint: "Chyba! „třpytit se“ je vyjmenované slovo po P → tvrdé Y." },
+      good: {
+        label: "Na hladině zátoky se třpytila ranní sluneční záře.",
+        hint: "„třpytila“ (TŘPYTIT SE) → tvrdé Y.",
+      },
+      bad: {
+        label: "Zlaté mince se třpitily na dně truhly.",
+        hint: "Chyba! „třpytit se“ je vyjmenované slovo po P → tvrdé Y.",
+      },
     },
     {
       prompt: "2. Která věta je napsaná bez chyby?",
-      good: { label: "Na pobřeží ostrova se táhl jemný bílý písek.", hint: "„písek“ není vyjmenované slovo po P → měkké Í." },
-      bad: { label: "Vlny vyvrhly na pýsek starou dřevěnou bednu.", hint: "Chyba! Slovo „písek“ není vyjmenované slovo → měkké Í." },
+      good: {
+        label: "Na pobřeží ostrova se táhl jemný bílý písek.",
+        hint: "„písek“ není vyjmenované slovo po P → měkké Í.",
+      },
+      bad: {
+        label: "Vlny vyvrhly na pýsek starou dřevěnou bednu.",
+        hint: "Chyba! „písek“ není vyjmenované slovo → měkké Í.",
+      },
     },
     {
       prompt: "3. Kudy vede bezpečný průplav dál?",
-      good: { label: "Z temné skalní jeskyně vyletěl černý netopýr.", hint: "„netopýr“ je vyjmenované slovo po P → tvrdé Ý." },
-      bad: { label: "Pod stropem podpalubí spal zavěšený netopír.", hint: "Chyba! „netopýr“ je vyjmenované slovo po P → tvrdé Ý." },
+      good: {
+        label: "Z temné skalní jeskyně vyletěl černý netopýr.",
+        hint: "„netopýr“ je vyjmenované slovo po P → tvrdé Ý.",
+      },
+      bad: {
+        label: "Pod stropem podpalubí spal zavěšený netopír.",
+        hint: "Chyba! „netopýr“ je vyjmenované slovo po P → tvrdé Ý.",
+      },
     },
     {
       prompt: "4. Pozor na útesy! Která věta je správně?",
-      good: { label: "Námořníci si při práci na palubě zpívali veselou píseň.", hint: "„zpívali“ a „píseň“ mají měkké Í." },
-      bad: { label: "Papoušek opakoval známou pirátskou pýseň.", hint: "Chyba! Slovo „píseň“ není vyjmenované slovo → měkké Í." },
+      good: {
+        label: "Námořníci si při práci na palubě zpívali veselou píseň.",
+        hint: "„zpívali“ a „píseň“ mají měkké Í.",
+      },
+      bad: {
+        label: "Papoušek opakoval známou pirátskou pýseň.",
+        hint: "Chyba! „píseň“ není vyjmenované slovo → měkké Í.",
+      },
     },
     {
       prompt: "5. Vyber správný kurz na dalším rozcestí:",
-      good: { label: "Kůň v přístavu hlasitě zadupal tvrdým kopytem.", hint: "„kopytem“ (KOPYTO) → tvrdé Y." },
-      bad: { label: "Zvíře zanechalo v písku otisk svého kopita.", hint: "Chyba! „kopyto“ je vyjmenované slovo po P → tvrdé Y." },
+      good: {
+        label: "Kůň v přístavu hlasitě zadupal tvrdým kopytem.",
+        hint: "„kopytem“ (KOPYTO) → tvrdé Y.",
+      },
+      bad: {
+        label: "Zvíře zanechalo v písku otisk svého kopita.",
+        hint: "Chyba! „kopyto“ je vyjmenované slovo po P → tvrdé Y.",
+      },
     },
     {
       prompt: "6. Dávej pozor na i/y. Která věta platí?",
-      good: { label: "Z křídla racka spadlo na palubu malé bílé pírko.", hint: "„pírko“ (od peří) není vyjmenované slovo → měkké Í." },
-      bad: { label: "Kapitán měl za kloboukem dlouhé pýrko.", hint: "Chyba! Slovo „pírko“ není vyjmenované slovo po P → měkké Í." },
+      good: {
+        label: "Z křídla racka spadlo na palubu malé bílé pírko.",
+        hint: "„pírko“ (od peří) není vyjmenované slovo → měkké Í.",
+      },
+      bad: {
+        label: "Kapitán měl za kloboukem dlouhé pýrko.",
+        hint: "Chyba! „pírko“ není vyjmenované slovo → měkké Í.",
+      },
     },
     {
       prompt: "7. Který maják ukazuje správnou větu?",
-      good: { label: "Plavčík nesl těžkou bednu a klopýtl o smotané lano.", hint: "„klopýtl“ (KLOPÝTAT) → tvrdé Ý." },
-      bad: { label: "Na kamenité stezce jsem nešťastně klopítl.", hint: "Chyba! „klopýtat“ je vyjmenované slovo po P → tvrdé Ý." },
+      good: {
+        label: "Plavčík nesl těžkou bednu a klopýtl o smotané lano.",
+        hint: "„klopýtl“ (KLOPÝTAT) → tvrdé Ý.",
+      },
+      bad: {
+        label: "Na kamenité stezce jsem nešťastně klopítl.",
+        hint: "Chyba! „klopýtat“ je vyjmenované slovo po P → tvrdé Ý.",
+      },
     },
     {
-      prompt: "8. Jsi v polovině plavby! Vyber správnou větu:",
-      good: { label: "Tesař vzal do ruky ostrou pilu a opravil stěžeň.", hint: "Nástroj „pila“ není vyjmenované slovo po P → měkké I." },
-      bad: { label: "Piráti přeřezali dřevěnou závoru velkou pylou.", hint: "Chyba! Nástroj „pila“ není vyjmenované slovo → měkké I." },
+      prompt: "8. Vyber správnou větu:",
+      good: {
+        label: "Tesař vzal do ruky ostrou pilu a opravil stěžeň.",
+        hint: "Nástroj „pila“ není vyjmenované slovo po P → měkké I.",
+      },
+      bad: {
+        label: "Piráti přeřezali dřevěnou závoru velkou pylou.",
+        hint: "Chyba! Nástroj „pila“ není vyjmenované slovo → měkké I.",
+      },
     },
     {
       prompt: "9. Která věta je bez pravopisné chyby?",
-      good: { label: "V daleké Austrálii žije podivuhodný ptakopysk.", hint: "„ptakopysk“ souvisí se slovem PYSK → tvrdé Y." },
-      bad: { label: "Kůň natáhl měkký pisk pro jablko.", hint: "Chyba! „pysk“ je vyjmenované slovo po P → tvrdé Y." },
+      good: {
+        label: "V daleké Austrálii žije podivuhodný ptakopysk.",
+        hint: "„ptakopysk“ souvisí se slovem PYSK → tvrdé Y.",
+      },
+      bad: {
+        label: "Kůň natáhl měkký pisk pro jablko.",
+        hint: "Chyba! „pysk“ je vyjmenované slovo po P → tvrdé Y.",
+      },
     },
     {
       prompt: "10. Kudy povede další míle plavby?",
-      good: { label: "U staré chatrče na ostrově rostl hustý plevelný pýr.", hint: "„pýr“ je vyjmenované slovo po P → tvrdé Ý." },
-      bad: { label: "Záhony kolem přístavu zarostly vysokým pírem.", hint: "Chyba! Plevel „pýr“ je vyjmenované slovo po P → tvrdé Ý." },
+      good: {
+        label: "U staré chatrče na ostrově rostl hustý plevelný pýr.",
+        hint: "„pýr“ je vyjmenované slovo po P → tvrdé Ý.",
+      },
+      bad: {
+        label: "Záhony kolem přístavu zarostly vysokým pírem.",
+        hint: "Chyba! Plevel „pýr“ je vyjmenované slovo po P → tvrdé Ý.",
+      },
     },
     {
       prompt: "11. Pozor na chytáky! Která věta je správně?",
-      good: { label: "Včela opylovala rozkvetlé stromy na pobřeží.", hint: "„opylovala“ (od PYL) má tvrdé Y." },
-      bad: { label: "Motýl opiloval květ exotické rostliny.", hint: "Chyba! Od slova PYL píšeme „opylovat“ s tvrdým Y." },
+      good: {
+        label: "Včela opylovala rozkvetlé stromy na pobřeží.",
+        hint: "„opylovala“ (od PYL) má tvrdé Y.",
+      },
+      bad: {
+        label: "Motýl opiloval květ exotické rostliny.",
+        hint: "Chyba! Od slova PYL píšeme „opylovat“ s tvrdým Y.",
+      },
     },
     {
       prompt: "12. Vyber správnou větu na námořní bóji:",
-      good: { label: "Zajatý korzár musel dlouho zpytovat své svědomí.", hint: "„zpytovat“ je vyjmenované slovo po P → tvrdé Y." },
-      bad: { label: "Počasí na širém moři bylo zcela nevyzpitatelné.", hint: "Chyba! Slovo „zpytovat“ je vyjmenované slovo po P → tvrdé Y." },
+      good: {
+        label: "Zajatý korzár musel dlouho zpytovat své svědomí.",
+        hint: "„zpytovat“ je vyjmenované slovo po P → tvrdé Y.",
+      },
+      bad: {
+        label: "Počasí na širém moři bylo zcela nevyzpitatelné.",
+        hint: "Chyba! „zpytovat“ je vyjmenované slovo po P → tvrdé Y.",
+      },
     },
     {
-      prompt: "13. Zbývají poslední tři míle! Která věta je správně?",
-      good: { label: "Na vyhřátém kameni u stezky se kroutil malý slepýš.", hint: "„slepýš“ je vyjmenované slovo po P → tvrdé Ý." },
-      bad: { label: "Vysokou trávou se tiše plazil lesklý slepíš.", hint: "Chyba! Zvíře „slepýš“ je vyjmenované slovo po P → tvrdé Ý." },
+      prompt: "13. Která věta je správně?",
+      good: {
+        label: "Na vyhřátém kameni u stezky se kroutil malý slepýš.",
+        hint: "„slepýš“ je vyjmenované slovo po P → tvrdé Ý.",
+      },
+      bad: {
+        label: "Vysokou trávou se tiše plazil lesklý slepíš.",
+        hint: "Chyba! Zvíře „slepýš“ je vyjmenované slovo po P → tvrdé Ý.",
+      },
     },
     {
       prompt: "14. Předposlední útes! Otevři správnou větu:",
-      good: { label: "Kuchař vytáhl ze spižírny plný pytel sucharů.", hint: "„pytel“ je vyjmenované slovo po P → tvrdé Y." },
-      bad: { label: "Na zádech nesl těžký pitel zásob.", hint: "Chyba! „pytel“ je vyjmenované slovo po P → tvrdé Y." },
+      good: {
+        label: "Kuchař vytáhl ze spižírny plný pytel sucharů.",
+        hint: "„pytel“ je vyjmenované slovo po P → tvrdé Y.",
+      },
+      bad: {
+        label: "Na zádech nesl těžký pitel zásob.",
+        hint: "Chyba! „pytel“ je vyjmenované slovo po P → tvrdé Y.",
+      },
     },
     {
-      prompt: "15. Poslední míle do přístavu! Která věta je bez chyby?",
-      good: { label: "Pýcha předchází pád, varoval starý kormidelník.", hint: "„Pýcha“ je hned první vyjmenované slovo po P → tvrdé Ý." },
-      bad: { label: "Kapitán byl tak pišný, že neposlouchal rady posádky.", hint: "Chyba! „pyšný“ souvisí se slovem PÝCHA → tvrdé Y." },
+      prompt: "15. Poslední míle! Která věta je bez chyby?",
+      good: {
+        label: "Pýcha předchází pád, varoval starý kormidelník.",
+        hint: "„Pýcha“ je první vyjmenované slovo po P → tvrdé Ý.",
+      },
+      bad: {
+        label: "Kapitán byl tak pišný, že neposlouchal rady posádky.",
+        hint: "Chyba! „pyšný“ souvisí se slovem PÝCHA → tvrdé Y.",
+      },
     },
   ];
-
+  const isEasy = state.mode === "easy";
+  const pathCoords = isEasy ? easyPathCoords : fullPathCoords;
+  const steps = isEasy ? allSteps.slice(0, 8) : allSteps;
   let stepIdx = 0;
   let hasOctopus = false;
   let swapOrder = false;
 
   function renderSvgSea(currentStep, showOctopus) {
-    const cols = 5;
-    const rows = 4;
-    const cell = 58;
-    const pad = 14;
-    const w = cols * cell + pad * 2;
-    const h = rows * cell + pad * 2;
-
+    const cols = 8,
+      rows = 6,
+      cell = 44,
+      pad = 12;
+    const w = cols * cell + pad * 2,
+      h = rows * cell + pad * 2;
     const isPath = (c, r) =>
       pathCoords.some(([pc, pr]) => pc === c && pr === r);
     const isVisited = (c, r) =>
       pathCoords
         .slice(0, currentStep + 1)
         .some(([pc, pr]) => pc === c && pr === r);
+    const fullPoints = pathCoords
+      .map(
+        ([c, r]) => `${pad + c * cell + cell / 2},${pad + r * cell + cell / 2}`,
+      )
+      .join(" ");
+    const visitedPoints = pathCoords
+      .slice(0, currentStep + 1)
+      .map(
+        ([c, r]) => `${pad + c * cell + cell / 2},${pad + r * cell + cell / 2}`,
+      )
+      .join(" ");
 
     let cellsSvg = "";
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const x = pad + c * cell;
-        const y = pad + r * cell;
+        const x = pad + c * cell,
+          y = pad + r * cell;
         if (!isPath(c, r)) {
-          cellsSvg += `
-            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="10"
-                  fill="url(#reefGrad)" stroke="#0f172a" stroke-width="2" />
-            <text x="${x + cell / 2}" y="${y + cell / 2 + 6}" text-anchor="middle" font-size="18">🪨</text>
-          `;
+          cellsSvg += `<rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="8" fill="#1e3a5f" stroke="#0f172a" stroke-width="1.5" opacity="0.92" />${(r * 7 + c * 3) % 3 === 0 ? `<text x="${x + cell / 2}" y="${y + cell / 2 + 5}" text-anchor="middle" font-size="15" opacity="0.82">🪨</text>` : ""}`;
         } else {
-          const visited = isVisited(c, r);
-          cellsSvg += `
-            <rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${cell - 4}" rx="10"
-                  fill="${visited ? "rgba(254, 243, 199, 0.96)" : "rgba(224, 242, 254, 0.85)"}"
-                  stroke="${visited ? "#f59e0b" : "#38bdf8"}" stroke-width="${visited ? "2.5" : "1.5"}" />
-          `;
+          const v = isVisited(c, r);
+          cellsSvg += `<rect x="${x + 4}" y="${y + 4}" width="${cell - 8}" height="${cell - 8}" rx="10" fill="${v ? "rgba(254,243,199,0.96)" : "rgba(224,242,254,0.85)"}" stroke="${v ? "#f59e0b" : "#38bdf8"}" stroke-width="${v ? "2.5" : "1.5"}" />`;
         }
       }
     }
-
-    const goalCoord = pathCoords[pathCoords.length - 1];
-    const goalX = pad + goalCoord[0] * cell + cell / 2;
-    const goalY = pad + goalCoord[1] * cell + cell / 2;
-
-    const curCoord = pathCoords[currentStep];
-    const playerX = pad + curCoord[0] * cell + cell / 2;
-    const playerY = pad + curCoord[1] * cell + cell / 2;
-
+    const sc = pathCoords[0],
+      gc = pathCoords[pathCoords.length - 1],
+      cc = pathCoords[Math.min(currentStep, pathCoords.length - 1)];
     return `
-      <svg viewBox="0 0 ${w} ${h}" class="maze-svg-board" aria-label="Plavba úžinou útesů">
-        <defs>
-          <linearGradient id="reefGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#334155" />
-            <stop offset="100%" stop-color="#1e293b" />
-          </linearGradient>
-          <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity="0.35"/>
-          </filter>
-        </defs>
-
-        <rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="18"
-              fill="#0c4a6e" stroke="#f59e0b" stroke-width="4" />
-
+      <svg viewBox="0 0 ${w} ${h}" class="maze-svg-board">
+        <rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="16" fill="#0c4a6e" stroke="#f59e0b" stroke-width="3.5" />
         ${cellsSvg}
-
-        <text x="${pad + cell / 2}" y="${pad + 13}" text-anchor="middle" font-size="9" font-weight="800" fill="#0c4a6e">START</text>
-
-        <g transform="translate(${goalX}, ${goalY})">
-          <circle r="19" fill="#fef08a" opacity="0.95" />
-          <text y="7" text-anchor="middle" font-size="22">🏝️</text>
-        </g>
-
-        <g transform="translate(${playerX}, ${playerY})" filter="url(#softShadow)">
-          <circle r="20" fill="${showOctopus ? "#fee2e2" : "#fffbeb"}" stroke="${showOctopus ? "#dc2626" : "#d97706"}" stroke-width="3" />
-          <text y="7" text-anchor="middle" font-size="22">${showOctopus ? "🐙" : "⛵"}</text>
-        </g>
-      </svg>
-    `;
+        <polyline points="${fullPoints}" fill="none" stroke="rgba(253,230,138,0.45)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline points="${visitedPoints}" fill="none" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="${pad + sc[0] * cell + cell / 2}" y="${pad + sc[1] * cell + 12}" text-anchor="middle" font-size="8" font-weight="800" fill="#0c4a6e">START</text>
+        <g transform="translate(${pad + gc[0] * cell + cell / 2}, ${pad + gc[1] * cell + cell / 2})"><circle r="15" fill="#fef08a" /><text y="6" text-anchor="middle" font-size="17">🏝️</text></g>
+        <g transform="translate(${pad + cc[0] * cell + cell / 2}, ${pad + cc[1] * cell + cell / 2})"><circle r="16" fill="${showOctopus ? "#fee2e2" : "#fffbeb"}" stroke="${showOctopus ? "#dc2626" : "#d97706"}" stroke-width="2.5" /><text y="6" text-anchor="middle" font-size="17">${showOctopus ? "🐙" : "⛵"}</text></g>
+      </svg>`;
   }
 
   function choose(isGood) {
@@ -953,560 +1019,525 @@ function renderVoyage(container) {
       playSuccess();
       stepIdx++;
       swapOrder = Math.random() > 0.5;
-
       if (stepIdx >= steps.length) {
-        container.innerHTML = `
-          <div class="maze-layout">
-            ${renderSvgSea(steps.length, false)}
-            <div class="maze-controls-card">
-              <div class="step-counter">Přístav dosažen! ${steps.length} / ${steps.length} mil</div>
-              <p class="maze-prompt">⛵ Pirátská loď bezpečně proplula celou úžinou útesů!</p>
-            </div>
-          </div>
-        `;
+        container.innerHTML = `<div class="maze-layout">${renderSvgSea(steps.length, false)}<div class="maze-controls-card"><div class="step-counter">Přístav dosažen! ${steps.length}/${steps.length} mil</div><p class="maze-prompt">⛵ Pirátská loď bezpečně proplula!</p></div></div>`;
         completeStation(3);
-      } else {
-        draw();
-      }
+      } else draw();
     } else {
-      recordMistake("3. Úžina útesů", s.bad.hint);
+      state.hasAttemptedCurrent = true;
+      recordMistake(3, "3. Úžina útesů", s.bad.hint);
       playError();
       hasOctopus = true;
-      if (stepIdx > 0) {
-        stepIdx--;
-      }
+      if (stepIdx > 0) stepIdx--;
       swapOrder = Math.random() > 0.5;
       draw();
-      showFeedback(`${s.bad.hint} Chobotnice zatlačila loď o útes zpět!`, false);
+      showFeedback(
+        `${s.bad.hint} Chobotnice zatlačila loď o útes zpět!`,
+        false,
+      );
     }
   }
 
   function draw() {
     const s = steps[stepIdx];
     state.currentHint = s.good.hint;
-
+    state.hasAttemptedCurrent = false;
     const btnGood = `<button class="maze-sign-btn" onclick="window._voyagePick(true)">🧭 ${s.good.label}</button>`;
     const btnBad = `<button class="maze-sign-btn" onclick="window._voyagePick(false)">🧭 ${s.bad.label}</button>`;
-
-    container.innerHTML = `
-      <div class="maze-layout">
-        ${renderSvgSea(stepIdx, hasOctopus)}
-
-        <div class="maze-controls-card">
-          <div class="step-counter">Míle ${stepIdx + 1} z ${steps.length}</div>
-          <p class="maze-prompt">${s.prompt}</p>
-          <div class="maze-signs-col">
-            ${swapOrder ? btnBad + btnGood : btnGood + btnBad}
-          </div>
-        </div>
-      </div>
-    `;
+    container.innerHTML = `<div class="maze-layout">${renderSvgSea(stepIdx, hasOctopus)}<div class="maze-controls-card"><div class="step-counter">Míle ${stepIdx + 1} z ${steps.length}</div><p class="maze-prompt">${s.prompt}</p><div class="maze-signs-col">${swapOrder ? btnBad + btnGood : btnGood + btnBad}</div></div></div>`;
   }
-
   window._voyagePick = choose;
   draw();
 }
 
-/* === MINIHRA 4: LODNÍ DENÍK KAPITÁNA PÝCHAČE (3 HLÁŠENÍ, OZNAČ 4 CHYBY) === */
+/* === 4. LODNÍ DENÍK (lehčí: 2×3 chyby, plná: 3×4 chyby) === */
 function renderLogbook(container) {
-  const letters = [
-    {
-      title: "1. zápis: Přistání v Pirátské zátoce",
-      hint: "Pozor na chytáky! Slova „písek“, „pírko“ a „píchá“ jsou napsaná správně. Najdi 4 chyby ve vyjmenovaných slovech po P.",
-      tokens: [
-        { t: "Zakotvili", err: false },
-        { t: "jsme", err: false },
-        { t: "u", err: false },
-        { t: "břehu,", err: false },
-        { t: "kde", err: false },
-        { t: "se", err: false },
-        { t: "třpitil", err: true, fix: "třpytil" },
-        { t: "jemný", err: false },
-        { t: "písek.", err: false },
-        { t: "Na", err: false },
-        { t: "stezce", err: false },
-        { t: "ležel", err: false },
-        { t: "lesklý", err: false },
-        { t: "slepíš", err: true, fix: "slepýš" },
-        { t: "a", err: false },
-        { t: "barevné", err: false },
-        { t: "pírko.", err: false },
-        { t: "Včela", err: false },
-        { t: "sbírala", err: false },
-        { t: "žlutý", err: false },
-        { t: "pil,", err: true, fix: "pyl," },
-        { t: "zatímco", err: false },
-        { t: "kaktus", err: false },
-        { t: "píchá,", err: false },
-        { t: "protože", err: false },
-        { t: "kolem", err: false },
-        { t: "roste", err: false },
-        { t: "pír.", err: true, fix: "pýr." },
-      ],
-    },
-    {
-      title: "2. zápis: Průzkum Jeskyně netopýrů",
-      hint: "Nenech se nachytat! Slova „pískat“, „pilu“ a „pilně“ mají měkké i/í správně. Hledej 4 chyby v ostatních slovech po P.",
-      tokens: [
-        { t: "Uvnitř", err: false },
-        { t: "jeskyně", err: false },
-        { t: "visel", err: false },
-        { t: "velký", err: false },
-        { t: "netopír.", err: true, fix: "netopýr." },
-        { t: "Plavčík", err: false },
-        { t: "začal", err: false },
-        { t: "tiše", err: false },
-        { t: "pískat,", err: false },
-        { t: "ale", err: false },
-        { t: "klopítl", err: true, fix: "klopýtl" },
-        { t: "o", err: false },
-        { t: "těžký", err: false },
-        { t: "pitel", err: true, fix: "pytel" },
-        { t: "se", err: false },
-        { t: "zlatem.", err: false },
-        { t: "Odložil", err: false },
-        { t: "pilu", err: false },
-        { t: "a", err: false },
-        { t: "pilně", err: false },
-        { t: "zpitoval", err: true, fix: "zpytoval" },
-        { t: "mapu", err: false },
-        { t: "ostrova.", err: false },
-      ],
-    },
-    {
-      title: "3. zápis: Výprava do vnitrozemí ostrova",
-      hint: "Pozor na chytáky! Slova „pít“, „píseň“ a „pípata“ jsou správně. Najdi 4 chyby ve vyjmenovaných a příbuzných slovech po P.",
-      tokens: [
-        { t: "K", err: false },
-        { t: "prameni", err: false },
-        { t: "přišel", err: false },
-        { t: "pít", err: false },
-        { t: "kůň", err: false },
-        { t: "a", err: false },
-        { t: "otiskl", err: false },
-        { t: "do", err: false },
-        { t: "hlíny", err: false },
-        { t: "kopito.", err: true, fix: "kopyto." },
-        { t: "U", err: false },
-        { t: "potoka", err: false },
-        { t: "plaval", err: false },
-        { t: "ptakopisk", err: true, fix: "ptakopysk" },
-        { t: "a", err: false },
-        { t: "štěbetala", err: false },
-        { t: "malá", err: false },
-        { t: "pípata.", err: false },
-        { t: "Kapitán", err: false },
-        { t: "zpíval", err: false },
-        { t: "píseň,", err: false },
-        { t: "byl", err: false },
-        { t: "pišný,", err: true, fix: "pyšný," },
-        { t: "že", err: false },
-        { t: "pytlák", err: false },
-        { t: "musel", err: false },
-        { t: "pikat.", err: true, fix: "pykat." },
-      ],
-    },
-  ];
+  const isEasy = state.mode === "easy";
+  const targetErrors = isEasy ? 3 : 4;
+  const letters = isEasy
+    ? [
+        {
+          title: "1. zápis: Přistání v zátoce",
+          hint: "Pozor! Slova „písek“ a „pírko“ jsou správně. Najdi 3 chyby.",
+          tokens: [
+            { t: "Zakotvili", err: false },
+            { t: "jsme,", err: false },
+            { t: "kde", err: false },
+            { t: "se", err: false },
+            { t: "třpitil", err: true, fix: "třpytil" },
+            { t: "písek.", err: false },
+            { t: "Na", err: false },
+            { t: "cestě", err: false },
+            { t: "ležel", err: false },
+            { t: "slepíš", err: true, fix: "slepýš" },
+            { t: "a", err: false },
+            { t: "malé", err: false },
+            { t: "pírko.", err: false },
+            { t: "Včela", err: false },
+            { t: "sbírala", err: false },
+            { t: "žlutý", err: false },
+            { t: "pil.", err: true, fix: "pyl." },
+          ],
+        },
+        {
+          title: "2. zápis: Jeskyně netopýrů",
+          hint: "Slova „pískat“ a „pilu“ jsou správně. Najdi 3 chyby.",
+          tokens: [
+            { t: "Uvnitř", err: false },
+            { t: "visel", err: false },
+            { t: "velký", err: false },
+            { t: "netopír.", err: true, fix: "netopýr." },
+            { t: "Plavčík", err: false },
+            { t: "začal", err: false },
+            { t: "pískat,", err: false },
+            { t: "ale", err: false },
+            { t: "klopítl", err: true, fix: "klopýtl" },
+            { t: "o", err: false },
+            { t: "těžký", err: false },
+            { t: "pitel.", err: true, fix: "pytel." },
+            { t: "Pak", err: false },
+            { t: "vzal", err: false },
+            { t: "pilu.", err: false },
+          ],
+        },
+      ]
+    : [
+        {
+          title: "1. zápis: Přistání v Pirátské zátoce",
+          hint: "Slova „písek“, „pírko“ a „píchá“ jsou správně. Najdi 4 chyby.",
+          tokens: [
+            { t: "Zakotvili", err: false },
+            { t: "jsme", err: false },
+            { t: "u", err: false },
+            { t: "břehu,", err: false },
+            { t: "kde", err: false },
+            { t: "se", err: false },
+            { t: "třpitil", err: true, fix: "třpytil" },
+            { t: "jemný", err: false },
+            { t: "písek.", err: false },
+            { t: "Na", err: false },
+            { t: "stezce", err: false },
+            { t: "ležel", err: false },
+            { t: "lesklý", err: false },
+            { t: "slepíš", err: true, fix: "slepýš" },
+            { t: "a", err: false },
+            { t: "barevné", err: false },
+            { t: "pírko.", err: false },
+            { t: "Včela", err: false },
+            { t: "sbírala", err: false },
+            { t: "žlutý", err: false },
+            { t: "pil,", err: true, fix: "pyl," },
+            { t: "zatímco", err: false },
+            { t: "kaktus", err: false },
+            { t: "píchá,", err: false },
+            { t: "protože", err: false },
+            { t: "kolem", err: false },
+            { t: "roste", err: false },
+            { t: "pír.", err: true, fix: "pýr." },
+          ],
+        },
+        {
+          title: "2. zápis: Průzkum Jeskyně netopýrů",
+          hint: "Slova „pískat“, „pilu“ a „pilně“ jsou správně. Najdi 4 chyby.",
+          tokens: [
+            { t: "Uvnitř", err: false },
+            { t: "jeskyně", err: false },
+            { t: "visel", err: false },
+            { t: "velký", err: false },
+            { t: "netopír.", err: true, fix: "netopýr." },
+            { t: "Plavčík", err: false },
+            { t: "začal", err: false },
+            { t: "tiše", err: false },
+            { t: "pískat,", err: false },
+            { t: "ale", err: false },
+            { t: "klopítl", err: true, fix: "klopýtl" },
+            { t: "o", err: false },
+            { t: "těžký", err: false },
+            { t: "pitel", err: true, fix: "pytel" },
+            { t: "se", err: false },
+            { t: "zlatem.", err: false },
+            { t: "Odložil", err: false },
+            { t: "pilu", err: false },
+            { t: "a", err: false },
+            { t: "pilně", err: false },
+            { t: "zpitoval", err: true, fix: "zpytoval" },
+            { t: "mapu", err: false },
+            { t: "ostrova.", err: false },
+          ],
+        },
+        {
+          title: "3. zápis: Výprava do vnitrozemí ostrova",
+          hint: "Slova „pít“, „píseň“ a „pípata“ jsou správně. Najdi 4 chyby.",
+          tokens: [
+            { t: "K", err: false },
+            { t: "prameni", err: false },
+            { t: "přišel", err: false },
+            { t: "pít", err: false },
+            { t: "kůň", err: false },
+            { t: "a", err: false },
+            { t: "otiskl", err: false },
+            { t: "do", err: false },
+            { t: "hlíny", err: false },
+            { t: "kopito.", err: true, fix: "kopyto." },
+            { t: "U", err: false },
+            { t: "potoka", err: false },
+            { t: "plaval", err: false },
+            { t: "ptakopisk", err: true, fix: "ptakopysk" },
+            { t: "a", err: false },
+            { t: "štěbetala", err: false },
+            { t: "malá", err: false },
+            { t: "pípata.", err: false },
+            { t: "Kapitán", err: false },
+            { t: "zpíval", err: false },
+            { t: "píseň,", err: false },
+            { t: "byl", err: false },
+            { t: "pišný,", err: true, fix: "pyšný," },
+            { t: "že", err: false },
+            { t: "pytlák", err: false },
+            { t: "musel", err: false },
+            { t: "pikat.", err: true, fix: "pykat." },
+          ],
+        },
+      ];
 
-  let letterIdx = 0;
-  let selected = new Set();
-  let evaluated = false;
-
-  function toggleWord(idx) {
-    if (evaluated) return;
-    document.getElementById("station-feedback").classList.add("hidden");
-
-    if (selected.has(idx)) {
-      selected.delete(idx);
-    } else {
-      if (selected.size >= 4) {
-        showFeedback(
-          "Už máš označená 4 slova! Pokud chceš vybrat jiné, nejprve jedno z nich odklikni.",
-          false,
-        );
-        return;
-      }
-      selected.add(idx);
-    }
-    draw();
-  }
-
-  function submitLetter() {
-    if (evaluated) return;
-    if (selected.size < 4) {
-      showFeedback(
-        `Označil jsi zatím jen ${selected.size} ze 4 slov. Najdi všechna 4 chybná slova!`,
-        false,
-      );
-      return;
-    }
-
-    const cur = letters[letterIdx];
-    let correctCount = 0;
-    selected.forEach((idx) => {
-      if (cur.tokens[idx].err) correctCount++;
-    });
-
-    if (correctCount === 4) {
-      evaluated = true;
-      playSuccess();
-      draw();
-      if (letterIdx < letters.length - 1) {
-        showFeedback(
-          "Výborně! Našel a opravil jsi všechny 4 chyby v lodním deníku!",
-          true,
-        );
-      } else {
-        completeStation(4);
-      }
-    } else {
-      recordMistake(
-        "4. Kapitánův deník",
-        `v textu „${cur.title}“ se nepodařilo napoprvé označit všechny 4 chyby`,
-      );
-      playError();
-      evaluated = true;
-      draw();
-      showFeedback(
-        `Správně jsi našel ${correctCount} ze 4 chyb (červeně jsou označené omyly). Zkus zápis opravit znovu!`,
-        false,
-      );
-    }
-  }
-
-  function retryLetter() {
-    selected.clear();
+  let letterIdx = 0,
+    selected = new Set(),
     evaluated = false;
-    document.getElementById("station-feedback").classList.add("hidden");
-    draw();
-  }
-
-  function nextLetter() {
-    letterIdx++;
-    selected.clear();
-    evaluated = false;
-    document.getElementById("station-feedback").classList.add("hidden");
-    draw();
-  }
 
   function draw() {
     const cur = letters[letterIdx];
     state.currentHint = cur.hint;
-
     const allCorrect =
       evaluated &&
-      [...selected].every((idx) => cur.tokens[idx].err) &&
-      selected.size === 4;
-
+      [...selected].every((i) => cur.tokens[i].err) &&
+      selected.size === targetErrors;
     const wordsHtml = cur.tokens
-      .map((tok, idx) => {
-        const isSel = selected.has(idx);
-        let cls = "book-word";
-        let displayText = tok.t;
-
+      .map((tok, i) => {
+        const isSel = selected.has(i);
+        let cls = "book-word",
+          text = tok.t;
         if (!evaluated) {
           if (isSel) cls += " book-word-selected";
         } else {
           if (isSel && tok.err) {
             cls += " found-error";
-            displayText = tok.fix;
-          } else if (isSel && !tok.err) {
-            cls += " book-word-wrong";
-          }
+            text = tok.fix;
+          } else if (isSel && !tok.err) cls += " book-word-wrong";
         }
-
-        return `<span class="${cls}" onclick="window._bookToggle(${idx})">${displayText}</span>`;
+        return `<span class="${cls}" onclick="window._bookToggle(${i})">${text}</span>`;
       })
       .join(" ");
 
-    let actionBtnHtml = "";
-    if (!evaluated) {
-      actionBtnHtml = `
-        <button class="btn-primary" onclick="window._bookSubmit()">
-          ✉️ Zkontrolovat zápis v deníku (${selected.size}/4)
-        </button>
-      `;
-    } else if (allCorrect && letterIdx < letters.length - 1) {
-      actionBtnHtml = `
-        <button class="btn-primary" onclick="window._bookNext()">
-          Další list deníku (${letterIdx + 2}/${letters.length}) ➡
-        </button>
-      `;
-    } else if (!allCorrect) {
-      actionBtnHtml = `
-        <button class="btn-primary" onclick="window._bookRetry()">
-          🔄 Opravit výběr v tomto zápisu
-        </button>
-      `;
-    }
+    let btn = !evaluated
+      ? `<button class="btn-primary" onclick="window._bookSubmit()">✉️ Zkontrolovat (${selected.size}/${targetErrors})</button>`
+      : allCorrect && letterIdx < letters.length - 1
+        ? `<button class="btn-primary" onclick="window._bookNext()">Další list (${letterIdx + 2}/${letters.length}) ➡</button>`
+        : !allCorrect
+          ? `<button class="btn-primary" onclick="window._bookRetry()">🔄 Opravit výběr</button>`
+          : "";
 
-    container.innerHTML = `
-      <div style="text-align: center; margin-bottom: 10px;">
-        <span class="step-counter">List ${letterIdx + 1} z ${letters.length}: ${cur.title} • Označeno: ${selected.size} / 4 slov</span>
-      </div>
-
-      <div class="book-page">
-        ${wordsHtml}
-      </div>
-
-      <div style="text-align: center; margin-top: 14px;">
-        ${actionBtnHtml}
-      </div>
-    `;
+    container.innerHTML = `<div style="text-align:center;margin-bottom:10px;"><span class="step-counter">List ${letterIdx + 1}/${letters.length}: ${cur.title} • Označeno: ${selected.size}/${targetErrors}</span></div><div class="book-page">${wordsHtml}</div><div style="text-align:center;margin-top:12px;">${btn}</div>`;
   }
 
-  window._bookToggle = toggleWord;
-  window._bookSubmit = submitLetter;
-  window._bookRetry = retryLetter;
-  window._bookNext = nextLetter;
+  window._bookToggle = (i) => {
+    if (evaluated) return;
+    document.getElementById("station-feedback").classList.add("hidden");
+    if (selected.has(i)) selected.delete(i);
+    else if (selected.size >= targetErrors) {
+      showFeedback(`Už máš označeno ${targetErrors} slov!`, false);
+      return;
+    } else selected.add(i);
+    draw();
+  };
+  window._bookSubmit = () => {
+    if (evaluated) return;
+    if (selected.size < targetErrors) {
+      showFeedback(
+        `Označil jsi jen ${selected.size} z ${targetErrors} slov.`,
+        false,
+      );
+      return;
+    }
+    const cur = letters[letterIdx];
+    const ok = [...selected].filter((i) => cur.tokens[i].err).length;
+    evaluated = true;
+    if (ok === targetErrors) {
+      playSuccess();
+      draw();
+      if (letterIdx < letters.length - 1)
+        showFeedback(`Výborně! Našel jsi všechny ${targetErrors} chyby!`, true);
+      else completeStation(4);
+    } else {
+      state.hasAttemptedCurrent = true;
+      recordMistake(
+        4,
+        "4. Kapitánův deník",
+        `v „${cur.title}“ nenalezeny všechny chyby`,
+      );
+      playError();
+      draw();
+      showFeedback(
+        `Našel jsi ${ok} z ${targetErrors} chyb. Zkus to znovu!`,
+        false,
+      );
+    }
+  };
+  window._bookRetry = () => {
+    selected.clear();
+    evaluated = false;
+    document.getElementById("station-feedback").classList.add("hidden");
+    draw();
+  };
+  window._bookNext = () => {
+    letterIdx++;
+    selected.clear();
+    evaluated = false;
+    state.hasAttemptedCurrent = false;
+    document.getElementById("station-feedback").classList.add("hidden");
+    draw();
+  };
   draw();
 }
 
-/* === NOVÁ MINIHRA 5: PIRÁTSKÉ PŘESMYČKY Z LÁHVE (10 ŠIFER PO P) === */
+/* === 5. PIRÁTSKÉ PŘESMYČKY (8 lehčí / 10 plná, automatické zamíchání) === */
 function renderCiphers(container) {
-  const puzzles = [
+  const allPuzzles = [
     {
       scrambled: ["R", "Ý", "P", "O", "T", "E", "N"],
       clue: "Noční létající savec, který spí zavěšený hlavou dolů v jeskyni.",
       answer: "netopýr",
-      hint: "Začíná na NETO- a končí na -PÝR (vyjmenované slovo po P s tvrdým Ý).",
-      explain: "Výborně! „netopýr“ je vyjmenované slovo po P → píšeme tvrdé Ý.",
+      hint: "Začíná na NETO- a končí na -PÝR.",
+      explain: "Výborně! „netopýr“ → tvrdé Ý.",
     },
     {
       scrambled: ["Š", "Ý", "P", "E", "L", "S"],
-      clue: "Beznohý ještěr s lesklým tělem, kterého si lidé často pletou s hadem.",
+      clue: "Beznohý ještěr s lesklým tělem.",
       answer: "slepýš",
-      hint: "Začíná na SLE- a končí na -PÝŠ (vyjmenované slovo po P s tvrdým Ý).",
-      explain: "Skvěle! „slepýš“ je vyjmenované slovo po P → píšeme tvrdé Ý.",
+      hint: "Začíná na SLE- a končí na -PÝŠ.",
+      explain: "Skvěle! „slepýš“ → tvrdé Ý.",
     },
     {
       scrambled: ["O", "T", "Y", "P", "O", "K"],
-      clue: "Tvrdý rohovitý útvar na konci nohou koně, jelena nebo prasete.",
+      clue: "Tvrdý rohovitý útvar na konci nohou koně.",
       answer: "kopyto",
-      hint: "Slovo má 6 písmen, začíná na KO- a je v něm tvrdé Y.",
-      explain: "Přesně tak! „kopyto“ je vyjmenované slovo po P → píšeme tvrdé Y.",
+      hint: "Začíná na KO- a má tvrdé Y.",
+      explain: "Přesně tak! „kopyto“ → tvrdé Y.",
     },
     {
       scrambled: ["A", "H", "C", "Ý", "P"],
-      clue: "První vyjmenované slovo po P, které označuje namyšlenost a domýšlivost.",
+      clue: "První vyjmenované slovo po P (namyšlenost).",
       answer: "pýcha",
-      hint: "Má 5 písmen, začíná na PÝ- a končí na -CHA.",
-      explain: "Paráda! „pýcha“ stojí hned na začátku vyjmenovaných slov po P → tvrdé Ý.",
+      hint: "Začíná na PÝ- a končí na -CHA.",
+      explain: "Paráda! „pýcha“ → tvrdé Ý.",
     },
     {
       scrambled: ["L", "E", "T", "Y", "P"],
-      clue: "Velký látkový nebo papírový vak, ve kterém se přenáší mouka nebo poklad.",
+      clue: "Velký látkový vak na mouku nebo poklad.",
       answer: "pytel",
-      hint: "Má 5 písmen, začíná na PY- a souvisí se slovem „pytlík“.",
-      explain: "Správně! „pytel“ je vyjmenované slovo po P → píšeme tvrdé Y.",
+      hint: "Začíná na PY-.",
+      explain: "Správně! „pytel“ → tvrdé Y.",
     },
     {
       scrambled: ["K", "S", "Y", "P", "O", "K", "A", "T", "P"],
-      clue: "Podivuhodný australský savec se zobákem podobným kachnímu.",
+      clue: "Australský savec se zobákem podobným kachnímu.",
       answer: "ptakopysk",
-      hint: "Složené slovo: ptako- + vyjmenované slovo PYSK.",
-      explain: "Výborně! „ptakopysk“ je příbuzné k vyjmenovanému slovu PYSK → tvrdé Y.",
+      hint: "ptako- + PYSK.",
+      explain: "Výborně! „ptakopysk“ → tvrdé Y.",
     },
     {
       scrambled: ["T", "A", "T", "Ý", "P", "O", "L", "K"],
-      clue: "Sloveso, které znamená zakopnout při chůzi o kámen nebo kořen.",
+      clue: "Zakopnout při chůzi o kámen.",
       answer: "klopýtat",
-      hint: "Začíná na KLO- a má v sobě tvrdé Ý (vyjmenované slovo po P).",
-      explain: "Skvěle! „klopýtat“ je vyjmenované slovo po P → píšeme tvrdé Ý.",
+      hint: "Začíná na KLO-.",
+      explain: "Skvěle! „klopýtat“ → tvrdé Ý.",
     },
     {
       scrambled: ["T", "A", "K", "Y", "P"],
-      clue: "Sloveso, které znamená nést následky nebo trest za nějaký zlý čin.",
+      clue: "Nést trest za nějaký zlý čin.",
       answer: "pykat",
-      hint: "Má 5 písmen, začíná na PY- a končí na -KAT.",
-      explain: "Přesně tak! „pykat“ je vyjmenované slovo po P → píšeme tvrdé Y.",
+      hint: "Začíná na PY- a končí na -KAT.",
+      explain: "Přesně tak! „pykat“ → tvrdé Y.",
     },
     {
       scrambled: ["K", "Á", "L", "T", "Y", "P"],
-      clue: "Člověk, který tajně a bez povolení loví v lese zvěř (nosil ji v pytli).",
+      clue: "Člověk, který tajně loví v lese zvěř.",
       answer: "pytlák",
-      hint: "Slovo příbuzné k vyjmenovanému slovu PYTEL (začíná na PY-).",
-      explain: "Paráda! „pytlák“ je slovo příbuzné ke slovu PYTEL → tvrdé Y.",
+      hint: "Příbuzné k PYTEL.",
+      explain: "Paráda! „pytlák“ → tvrdé Y.",
     },
     {
       scrambled: ["Ý", "N", "Š", "Y", "P"],
-      clue: "Přídavné jméno odvozené od prvního vyjmenovaného slova po P (pýcha).",
+      clue: "Přídavné jméno od slova pýcha.",
       answer: "pyšný",
-      hint: "Má 5 písmen, začíná na PY- a končí na -ŠNÝ.",
-      explain: "Výborně! „pyšný“ je slovo příbuzné ke slovu PÝCHA → tvrdé Y.",
+      hint: "Začíná na PY-.",
+      explain: "Výborně! „pyšný“ → tvrdé Y.",
     },
   ];
+  const puzzles = (
+    state.mode === "easy" ? allPuzzles.slice(0, 8) : allPuzzles
+  ).map((p) => {
+    const rev = [...p.answer.toUpperCase()].reverse().join("");
+    let s = [...p.scrambled];
+    do {
+      s.sort(() => Math.random() - 0.5);
+    } while (s.join("").toLowerCase() === p.answer || s.join("") === rev);
+    return { ...p, scrambled: s };
+  });
 
-  let idx = 0;
-  let solved = false;
+  let idx = 0,
+    solved = false,
+    picked = [];
 
-  function checkAnswer() {
-    if (solved) return;
-    const inp = document.getElementById("cipher-user-input");
-    if (!inp) return;
-    const val = inp.value.trim().toLowerCase();
+  function draw() {
     const p = puzzles[idx];
+    state.currentHint = `Nápověda k ${idx + 1}. šifře: ${p.hint}`;
+    container.innerHTML = `
+      <div class="cipher-arena"><div class="cipher-card">
+        <div class="step-counter">Šifra z láhve ${idx + 1} z ${puzzles.length}</div>
+        <p class="cipher-clue">🍾 Vzkaz v láhvi: <strong>${p.clue}</strong></p>
+        <div class="cipher-answer-slots">${p.scrambled.map((_, pos) => (pos < picked.length ? `<span class="answer-slot filled" onclick="window._cipherRemove(${pos})">${p.scrambled[picked[pos]]}</span>` : `<span class="answer-slot"></span>`)).join("")}</div>
+        <div class="scrambled-tiles">${p.scrambled.map((ch, i) => `<button type="button" class="letter-tile ${picked.includes(i) ? "used" : ""}" ${picked.includes(i) ? "disabled" : ""} onclick="window._cipherPick(${i})">${ch}</button>`).join("")}</div>
+        ${
+          solved
+            ? `<div class="cipher-solved-box"><div>✅ <strong>${p.answer.toUpperCase()}</strong> – ${p.explain}</div>${idx < puzzles.length - 1 ? `<button class="btn-primary" style="margin-top:10px;" onclick="window._cipherNext()">Další láhev (${idx + 2}/${puzzles.length}) ➡</button>` : ""}</div>`
+            : `<div style="display:flex;gap:10px;justify-content:center;"><button class="btn-wood" onclick="window._cipherClear()">↺ Vymazat</button><button class="btn-primary" onclick="window._cipherCheck()">Ověřit šifru 🗝️</button></div>`
+        }
+      </div></div>`;
+  }
 
-    if (!val) {
-      showFeedback("Napiš nejprve vyluštěné slovo do okénka!", false);
+  window._cipherPick = (i) => {
+    if (!solved && !picked.includes(i)) {
+      document.getElementById("station-feedback").classList.add("hidden");
+      picked.push(i);
+      playTone(440, "sine", 0.08);
+      draw();
+    }
+  };
+  window._cipherRemove = (pos) => {
+    if (!solved && pos < picked.length) {
+      picked.splice(pos, 1);
+      playTone(320, "sine", 0.07);
+      draw();
+    }
+  };
+  window._cipherClear = () => {
+    if (!solved) {
+      picked = [];
+      document.getElementById("station-feedback").classList.add("hidden");
+      draw();
+    }
+  };
+  window._cipherCheck = () => {
+    if (solved) return;
+    const p = puzzles[idx];
+    if (picked.length < p.scrambled.length) {
+      showFeedback("Použij všechna písmenka!", false);
       return;
     }
-
+    const val = picked
+      .map((i) => p.scrambled[i])
+      .join("")
+      .toLowerCase();
     if (val === p.answer) {
       solved = true;
       document.getElementById("station-feedback").classList.add("hidden");
       playSuccess();
       draw();
-      if (idx === puzzles.length - 1) {
-        completeStation(5);
-      }
+      if (idx === puzzles.length - 1) completeStation(5);
     } else {
+      state.hasAttemptedCurrent = true;
       recordMistake(
+        5,
         "5. Šifry z láhve",
-        `u přesmyčky „${p.scrambled.join("")}“ zadáno „${val}“ místo „${p.answer}“`,
+        `složeno „${val}“ místo „${p.answer}“`,
       );
       playError();
       showFeedback(
-        `To ještě není přesně ono (zkontroluj i/y nebo pořadí písmen). Klikni na papouška Pepu pro nápovědu!`,
+        `Slovo „${val.toUpperCase()}“ ještě nesedí. Zkus to znovu!`,
         false,
       );
     }
-  }
-
-  function nextPuzzle() {
+  };
+  window._cipherNext = () => {
     idx++;
     solved = false;
+    picked = [];
+    state.hasAttemptedCurrent = false;
     document.getElementById("station-feedback").classList.add("hidden");
     draw();
-  }
-
-  function draw() {
-    const p = puzzles[idx];
-    state.currentHint = `Nápověda k ${idx + 1}. šifře: ${p.hint}`;
-
-    container.innerHTML = `
-      <div class="cipher-arena">
-        <div class="cipher-card">
-          <div class="step-counter">Šifra z láhve ${idx + 1} z ${puzzles.length}</div>
-          <p class="cipher-clue">🍾 Vzkaz v láhvi: <strong>${p.clue}</strong></p>
-
-          <div class="scrambled-tiles">
-            ${p.scrambled.map((ch) => `<span class="letter-tile">${ch}</span>`).join("")}
-          </div>
-
-          ${
-            solved
-              ? `
-            <div class="cipher-solved-box">
-              <div>✅ <strong>${p.answer.toUpperCase()}</strong> – ${p.explain}</div>
-              ${
-                idx < puzzles.length - 1
-                  ? `<button class="btn-primary" style="margin-top: 12px;" onclick="window._cipherNext()">Další láhev (${idx + 2}/${puzzles.length}) ➡</button>`
-                  : ""
-              }
-            </div>
-          `
-              : `
-            <div class="cipher-input-row">
-              <input
-                type="text"
-                id="cipher-user-input"
-                class="cipher-input"
-                placeholder="Napiš vyluštěné slovo..."
-                autocomplete="off"
-              />
-              <button class="btn-primary" onclick="window._cipherCheck()">
-                Ověřit šifru 🗝️
-              </button>
-            </div>
-          `
-          }
-        </div>
-      </div>
-    `;
-
-    const inp = document.getElementById("cipher-user-input");
-    if (inp) {
-      setTimeout(() => inp.focus(), 60);
-      inp.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") checkAnswer();
-      });
-    }
-  }
-
-  window._cipherCheck = checkAnswer;
-  window._cipherNext = nextPuzzle;
+  };
   draw();
 }
 
-/* === FINÁLNÍ TRUHLA SE ZÁMKEM === */
+/* === TRUHLA A ODESLÁNÍ VÝSLEDKŮ === */
 function openChestModal() {
-  const errEl = document.getElementById("chest-error");
-  const inputEl = document.getElementById("final-code-input");
-  const modalEl = document.getElementById("modal-chest");
-
-  if (errEl) errEl.classList.add("hidden");
-  if (inputEl) {
-    inputEl.value = "";
-    setTimeout(() => inputEl.focus(), 100);
+  document.getElementById("chest-error")?.classList.add("hidden");
+  const input = document.getElementById("final-code-input");
+  if (input) {
+    input.value = "";
+    setTimeout(() => input.focus(), 100);
   }
-  if (modalEl) modalEl.classList.remove("hidden");
+  document.getElementById("modal-chest")?.classList.remove("hidden");
 }
-
 function closeChestModal() {
-  document.getElementById("modal-chest").classList.add("hidden");
+  document.getElementById("modal-chest")?.classList.add("hidden");
 }
-
 function checkChestCode() {
-  const val = document.getElementById("final-code-input").value.trim();
-  if (val === FINAL_CODE) {
+  if (document.getElementById("final-code-input").value.trim() === FINAL_CODE) {
     closeChestModal();
     showVictory();
   } else {
     state.mistakes++;
     playError();
-    document.getElementById("chest-error").classList.remove("hidden");
+    document.getElementById("chest-error")?.classList.remove("hidden");
   }
 }
-
 document
   .getElementById("final-code-input")
   ?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") checkChestCode();
   });
 
-/* === VÍTĚZSTVÍ A ODESLÁNÍ VÝSLEDKŮ === */
 function sendResultsToGoogleSheet() {
-  if (!GOOGLE_SHEET_URL) return;
+  const parts = [];
+  for (let i = 1; i <= 5; i++)
+    if (state.hintsByStation[i] > 0)
+      parts.push(`S${i}:${state.hintsByStation[i]}×`);
   fetch(GOOGLE_SHEET_URL, {
     method: "POST",
     mode: "no-cors",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      event: "finish_game_pirati_p",
+      event: "finish_game",
       date: new Date().toISOString(),
+      code: state.classCode || "Volná hra",
       name: state.playerName,
-      classCode: state.classCode || "Volná hra",
-      mode: state.mode,
-      mistakesCount: state.mistakes,
-      mistakes: state.mistakeDetails.join(" | "),
+      timeFormatted: getElapsedFormatted(),
+      totalMistakes: state.mistakes,
+      mistakesByStation: state.mistakesByStation,
+      mistakeDetails: state.mistakeDetails.length
+        ? state.mistakeDetails.join(" | ")
+        : "Bez chyb",
+      hintsSummary:
+        state.hintsUsed > 0
+          ? `${state.hintsUsed}× (${parts.join(", ")})`
+          : "0×",
+      modeLabel: getModeLabel(state.mode),
     }),
   }).catch(() => {});
 }
 
 function showVictory() {
-  const guideWidget = document.getElementById("guide-widget");
-  if (guideWidget) guideWidget.classList.add("hidden");
-  const hubBtn = document.getElementById("hub-floating-btn");
-  if (hubBtn) hubBtn.classList.add("hidden");
+  document.getElementById("guide-widget")?.classList.add("hidden");
+  document.getElementById("hub-floating-btn")?.classList.add("hidden");
   document.getElementById("screen-map").classList.add("hidden");
   document.getElementById("top-bar").classList.add("hidden");
   document.getElementById("screen-victory").classList.remove("hidden");
   document.getElementById("diploma-name").textContent = state.playerName;
   document.getElementById("diploma-stats").textContent =
     state.mistakes === 0
-      ? "🌟 Perfektní plavba bez jediné chyby!"
-      : `Celkem opravených zádrhelů během plavby: ${state.mistakes}`;
+      ? `🌟 Perfektní plavba bez jediné chyby! (Čas: ${getElapsedFormatted()}, nápovědy: ${state.hintsUsed}×)`
+      : `Čas: ${getElapsedFormatted()} • Opravených zádrhelů: ${state.mistakes} • Nápovědy: ${state.hintsUsed}×`;
   playSuccess();
   sendResultsToGoogleSheet();
 }
@@ -1515,37 +1546,48 @@ function toggleGuideHint() {
   const bubble = document.getElementById("guide-bubble");
   const hintEl = document.getElementById("guide-hint");
   if (!bubble) return;
-  if (hintEl && state && state.currentHint) {
-    hintEl.textContent = state.currentHint;
+  const isOpening = bubble.classList.contains("hidden");
+  if (hintEl) {
+    if (state.currentStation > 0 && !state.hasAttemptedCurrent) {
+      hintEl.textContent =
+        "Nejdřív zkus odpovědět sám, odvážný plavčíku! Když se ti to nepovede, rád ti poradím.";
+    } else if (state.currentHint) {
+      hintEl.textContent = state.currentHint;
+      if (isOpening && state.currentStation >= 1 && state.currentStation <= 5) {
+        state.hintsUsed++;
+        state.hintsByStation[state.currentStation] =
+          (state.hintsByStation[state.currentStation] || 0) + 1;
+      }
+    }
   }
   bubble.classList.toggle("hidden");
 }
 
-/* === ZAVŘENÍ BUBLINY PRŮVODCE KLIKNUTÍM MIMO === */
 document.addEventListener("click", (e) => {
   const widget = document.getElementById("guide-widget");
   const bubble = document.getElementById("guide-bubble");
-  if (!widget || !bubble || bubble.classList.contains("hidden")) return;
-
-  if (!widget.contains(e.target)) {
+  if (
+    widget &&
+    bubble &&
+    !bubble.classList.contains("hidden") &&
+    !widget.contains(e.target)
+  ) {
     bubble.classList.add("hidden");
   }
 });
 
-/* === OBNOVENÍ PŘÍSTUPU PŘI OBNOVENÍ STRÁNKY === */
 window.addEventListener("DOMContentLoaded", () => {
   const saved = sessionStorage.getItem("pirati_p_auth");
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
-      if (parsed && parsed.classCode) {
+      if (parsed?.classCode) {
         state.playerName = parsed.playerName || "Plavčík";
         state.classCode = parsed.classCode;
         openHubScreen();
       }
     } catch (_) {}
   }
-
   document.getElementById("class-code")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") verifyCodeAndOpenHub();
   });

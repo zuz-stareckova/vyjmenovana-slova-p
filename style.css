@@ -1,45 +1,46 @@
-/* === ZÁKLADNÍ NASTAVENÍ A PIRÁTSKÁ PALETA === */
+/* === ZÁKLADNÍ NASTAVENÍ A FONTY === */
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+html,
 body {
   font-family: "Nunito", sans-serif;
-  color: #1e293b;
-  background-color: #0b192c;
-  min-height: 100vh;
-  overflow-x: hidden;
+  color: #1f2d21;
+  background-color: #132217;
+  height: 100vh;
+  overflow: hidden; /* Při normální/maximální výšce žádný posuvník */
 }
 
 h1,
 h2,
 h3 {
   font-family: "Rubik", sans-serif;
-  color: #1e3a5f;
+  color: #1b4332;
 }
 
 .hidden {
   display: none !important;
 }
 
-/* === HORNÍ LIŠTA (PALUBA LODI) === */
+/* === HORNÍ LIŠTA === */
 .top-bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   height: 58px;
-  background: rgba(11, 25, 44, 0.94);
+  background: rgba(24, 52, 36, 0.92);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
   z-index: 100;
-  border-bottom: 2px solid #f59e0b;
-  color: #fef3c7;
+  border-bottom: 2px solid #95d5b2;
+  color: #f0fdf4;
 }
 
 .top-left {
@@ -55,19 +56,16 @@ h3 {
   font-family: "Rubik", sans-serif;
   font-weight: 700;
   font-size: 1.05rem;
-  color: #fef3c7;
+  color: #f0fdf4;
 }
 
-.title-icon-badge {
+.title-icon {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 2px solid #f59e0b;
-  background: #1e3a5f;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.25rem;
+  object-fit: cover;
+  border: 2px solid #95d5b2;
+  background: #d8f3dc;
 }
 
 @media (max-width: 920px) {
@@ -81,22 +79,24 @@ h3 {
 
 /* === TLAČÍTKA === */
 .btn-primary {
-  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
   color: #fff;
   font-family: "Rubik", sans-serif;
   font-weight: 700;
   font-size: 1.05rem;
-  border: 2px solid #fde68a;
+  border: 2px solid #fef3c7;
   border-radius: 16px;
   padding: 12px 24px;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(153, 27, 27, 0.45);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 6px 16px rgba(180, 83, 9, 0.4);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .btn-primary:hover {
   transform: translateY(-2px) scale(1.02);
-  box-shadow: 0 8px 20px rgba(153, 27, 27, 0.6);
+  box-shadow: 0 8px 20px rgba(180, 83, 9, 0.55);
 }
 
 .btn-large {
@@ -105,9 +105,9 @@ h3 {
 }
 
 .btn-wood {
-  background: #1e3a5f;
-  color: #fef3c7;
-  border: 1.5px solid #f59e0b;
+  background: #2d6a4f;
+  color: #f0fdf4;
+  border: 1.5px solid #95d5b2;
   border-radius: 12px;
   padding: 8px 14px;
   font-family: "Nunito", sans-serif;
@@ -117,7 +117,7 @@ h3 {
 }
 
 .btn-wood:hover {
-  background: #2b548a;
+  background: #40916c;
 }
 
 .btn-wood:disabled {
@@ -131,9 +131,9 @@ h3 {
   bottom: 20px;
   left: 20px;
   z-index: 90;
-  background: rgba(11, 25, 44, 0.94);
-  color: #fef3c7;
-  border: 2px solid #f59e0b;
+  background: rgba(24, 52, 36, 0.94);
+  color: #f0fdf4;
+  border: 2px solid #95d5b2;
   border-radius: 14px;
   padding: 10px 16px;
   font-family: "Rubik", sans-serif;
@@ -141,21 +141,22 @@ h3 {
   font-size: 0.95rem;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
 }
 
 .back-to-hub:hover {
-  background: #1e3a5f;
+  background: #2d6a4f;
   transform: translateY(-2px);
 }
 
 /* === 1. ÚVODNÍ OBRAZOVKA A PŘIHLÁŠENÍ === */
 .intro-hero {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 20% 20%, rgba(245, 158, 11, 0.18), transparent 45%),
-    radial-gradient(circle at 80% 80%, rgba(14, 165, 233, 0.22), transparent 50%),
-    linear-gradient(160deg, #0b192c 0%, #163a5f 55%, #0f2942 100%);
+  background-image: url("images/mapa-ostrova.jpg");
+  background-size: cover;
+  background-position: center;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -166,47 +167,48 @@ h3 {
 .intro-overlay {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(253, 230, 138, 0.08) 1px, transparent 1px);
-  background-size: 28px 28px;
+  background: radial-gradient(
+    circle at center,
+    rgba(16, 36, 22, 0.16) 0%,
+    rgba(10, 24, 14, 0.54) 100%
+  );
 }
 
 .intro-card {
   position: relative;
   z-index: 2;
-  max-width: 450px;
+  max-width: 430px;
   width: 100%;
-  background: rgba(255, 251, 235, 0.96);
+  background: rgba(250, 253, 248, 0.91);
   backdrop-filter: blur(6px);
-  border: 3px solid #d97706;
+  border: 3px solid #52b788;
   border-radius: 22px;
-  padding: 22px 26px;
+  padding: 20px 24px;
   text-align: center;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 
-.intro-avatar-circle {
-  width: 82px;
-  height: 82px;
+.intro-avatar {
+  width: 78px;
+  height: 78px;
+  object-fit: cover;
   border-radius: 50%;
-  border: 3px solid #d97706;
-  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
-  margin: 0 auto 10px auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2.8rem;
-  box-shadow: 0 6px 14px rgba(180, 83, 9, 0.28);
+  border: 3px solid #2d6a4f;
+  background: #d8f3dc;
+  margin: 0 auto 8px auto;
+  display: block;
+  box-shadow: 0 4px 12px rgba(27, 67, 50, 0.25);
 }
 
 .intro-badge {
   display: inline-block;
-  background: #fef3c7;
-  color: #92400e;
+  background: #d8f3dc;
+  color: #1b4332;
   font-weight: 800;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   padding: 4px 12px;
   border-radius: 999px;
-  border: 1.5px solid #f59e0b;
+  border: 1px solid #52b788;
   margin-bottom: 8px;
 }
 
@@ -214,13 +216,14 @@ h3 {
   font-size: 1.65rem;
   line-height: 1.15;
   margin-bottom: 10px;
-  color: #1e3a5f;
+  color: #1b4332;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.8);
 }
 
 .intro-story {
   font-size: 0.95rem;
   line-height: 1.45;
-  color: #334155;
+  color: #2d3a30;
   margin-bottom: 14px;
 }
 
@@ -234,7 +237,7 @@ h3 {
 .intro-form label {
   font-weight: 800;
   font-size: 0.95rem;
-  color: #1e3a5f;
+  color: #1b4332;
 }
 
 .intro-form input {
@@ -244,17 +247,17 @@ h3 {
   font-size: 0.98rem;
   font-family: "Nunito", sans-serif;
   font-weight: 700;
-  border: 2px solid #d97706;
+  border: 2px solid #52b788;
   border-radius: 12px;
   background: #fff;
   text-align: center;
-  color: #1e293b;
+  color: #1f2d21;
 }
 
 .intro-form input:focus {
   outline: none;
-  border-color: #dc2626;
-  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.2);
+  border-color: #d97706;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
 }
 
 .login-error {
@@ -275,13 +278,13 @@ h3 {
   z-index: 2;
   max-width: 880px;
   width: 100%;
-  background: rgba(255, 251, 235, 0.96);
+  background: rgba(250, 253, 248, 0.94);
   backdrop-filter: blur(8px);
-  border: 3px solid #d97706;
+  border: 3px solid #52b788;
   border-radius: 24px;
   padding: 24px 28px;
   text-align: center;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
 }
 
 .hub-card h2 {
@@ -299,13 +302,13 @@ h3 {
 
 .hub-option-card {
   background: #ffffff;
-  border: 2.5px solid #cbd5e1;
+  border: 2.5px solid #52b788;
   border-radius: 18px;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 6px 16px rgba(27, 67, 50, 0.12);
 }
 
 .hub-option-card.active-mode {
@@ -343,15 +346,15 @@ h3 {
 }
 
 .mode-tag-soft {
-  background: #e0f2fe;
-  color: #075985;
-  border-color: #38bdf8;
+  background: #d8f3dc;
+  color: #1b4332;
+  border-color: #52b788;
 }
 
 .mode-tag-trainer {
-  background: #fee2e2;
-  color: #991b1b;
-  border-color: #f87171;
+  background: #e0f2fe;
+  color: #075985;
+  border-color: #38bdf8;
 }
 
 @media (max-width: 780px) {
@@ -360,20 +363,20 @@ h3 {
   }
 }
 
-/* === 2. HLAVNÍ NÁMOŘNÍ MAPA OSTROVA === */
+/* === 2. HLAVNÍ MAPA A IKONKY (VŽDY NA CELOU OBRAZOVKU BEZ POSUVNÍKU) === */
 .map-wrapper {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
   padding-top: 58px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at center, #0284c7 0%, #0c4a6e 55%, #082f49 100%);
+  background: #132217;
 }
 
-.pirate-map-svg {
+.map-bg {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -400,47 +403,72 @@ h3 {
 }
 
 .pin-circle {
-  width: 88px;
-  height: 88px;
+  width: 94px;
+  height: 94px;
   border-radius: 50%;
-  background: radial-gradient(circle, #fffbeb 0%, #fde68a 100%);
-  border: 3.5px solid #92400e;
+  background: radial-gradient(
+    circle,
+    rgba(255, 253, 240, 0.65) 0%,
+    rgba(216, 243, 220, 0.5) 100%
+  );
+  backdrop-filter: blur(2px);
+  border: 3px solid rgba(255, 255, 255, 0.9);
   box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.45),
-    0 0 0 3px rgba(254, 243, 199, 0.85);
+    0 8px 22px rgba(0, 0, 0, 0.42),
+    0 0 0 2.5px rgba(217, 119, 6, 0.85);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s, background 0.2s;
+  padding: 4px;
+  overflow: hidden;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
 }
 
-.pin-emoji {
-  font-size: 2.6rem;
+.pin-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.15);
 }
 
 .map-pin:hover .pin-circle {
-  background: radial-gradient(circle, #ffffff 0%, #fcd34d 100%);
+  background: radial-gradient(
+    circle,
+    rgba(255, 253, 240, 0.88) 0%,
+    rgba(216, 243, 220, 0.78) 100%
+  );
+  border-color: #ffffff;
 }
 
 .map-pin.done .pin-circle {
-  background: radial-gradient(circle, #dcfce7 0%, #86efac 100%);
-  border-color: #166534;
+  background: radial-gradient(
+    circle,
+    rgba(220, 252, 231, 0.75) 0%,
+    rgba(134, 239, 172, 0.65) 100%
+  );
   box-shadow:
-    0 8px 22px rgba(0, 0, 0, 0.4),
-    0 0 0 3px rgba(34, 197, 94, 0.85);
+    0 8px 22px rgba(0, 0, 0, 0.38),
+    0 0 0 2.5px rgba(22, 163, 74, 0.9);
+}
+
+.pin-fallback {
+  display: none;
+  font-size: 2.5rem;
 }
 
 .pin-label {
-  background: rgba(11, 25, 44, 0.94);
-  color: #fef3c7;
+  background: rgba(24, 52, 36, 0.92);
+  color: #f0fdf4;
   font-family: "Rubik", sans-serif;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   padding: 4px 12px;
   border-radius: 999px;
   border: 1.5px solid #f59e0b;
   white-space: nowrap;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
 }
 
 .pin-check {
@@ -459,45 +487,90 @@ h3 {
   border: 2px solid white;
 }
 
-/* === 3. OBRAZOVKA STANOVIŠŤ === */
+/* === 3. OBRAZOVKA STANOVIŠTĚ (VYCENTROVANÁ, POSUVNÍK JEN KDYŽ SE NEVEJDE) === */
 .station-bg {
   position: fixed;
   inset: 0;
+  background-size: cover;
+  background-position: center;
   z-index: 1;
-  transition: background 0.4s ease;
 }
 
+#screen-station,
+.station-screen,
 .station-container {
   position: relative;
   z-index: 5;
-  max-width: 880px;
-  margin: 70px auto 20px;
-  padding: 8px 16px;
+  width: 100%;
+  max-width: 920px;
+  min-height: calc(100vh - 58px);
+  height: auto;
+  margin: 58px auto 0;
+  padding: 16px 20px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  overflow-y: visible;
+}
+
+.station-card,
+.task-card,
+.game-box {
+  width: 100%;
+  height: auto;
+  overflow-y: visible;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  margin: 0 auto;
+}
+
+.station-card img,
+.station-banner,
+.station-illustration {
+  max-height: 150px;
+  width: auto;
+  object-fit: contain;
+  margin: 0 auto;
+}
+
+.station-card h2 {
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  margin: 4px 0;
+}
+
+.station-card p,
+.task-sentence {
+  font-size: clamp(1rem, 1.6vw, 1.2rem);
+  margin: 4px 0;
 }
 
 .station-header {
   display: inline-block;
   width: 100%;
   text-align: center;
-  background: rgba(255, 251, 235, 0.95);
+  background: rgba(250, 253, 248, 0.9);
   backdrop-filter: blur(4px);
-  border: 2.5px solid #d97706;
+  border: 2px solid #52b788;
   border-radius: 18px;
   padding: 10px 20px;
   margin-bottom: 18px;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
 .station-header h2 {
   font-size: 1.5rem;
   margin-bottom: 2px;
-  color: #1e3a5f;
 }
 
 .station-desc {
   font-size: 0.98rem;
   font-weight: 700;
-  color: #92400e;
+  color: #2d6a4f;
 }
 
 .step-counter {
@@ -533,89 +606,174 @@ h3 {
   border: 2px solid #ef4444;
 }
 
-/* === NOVÁ MINIHRA 1: PIRÁTSKÁ DELA V PŘÍSTAVU === */
-.cannon-arena {
+/* === MINIHRA 1: ANIMOVANÉ PIRÁTSKÉ PLACHTY (Stanoviště 1 + Trenažér) === */
+.mirror-sentence-box {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px dashed #2d6a4f;
+  border-radius: 16px;
+  padding: 16px;
   text-align: center;
-}
-
-.cannon-sentence-card {
-  background: rgba(255, 251, 235, 0.96);
-  border: 3px solid #1e3a5f;
-  border-radius: 18px;
-  padding: 16px 20px;
-  font-size: 1.32rem;
+  font-size: 1.35rem;
   font-weight: 800;
-  color: #0f172a;
-  margin-bottom: 18px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  margin-bottom: 20px;
+  width: 100%;
 }
 
 .targets-row {
   display: flex;
   justify-content: center;
-  gap: 32px;
+  align-items: center;
+  gap: 24px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-top: 18px;
+  padding: 15px 10px;
+  width: 100%;
 }
 
 .ship-target-btn {
-  width: 225px;
-  min-height: 165px;
-  background: linear-gradient(180deg, #ffffff 0%, #e0f2fe 100%);
-  border: 4px solid #1e3a5f;
-  border-radius: 22px;
-  padding: 16px;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  width: 360px;
+  height: 278px;
+  background: url("images/plachta.png") no-repeat center center;
+  background-size: contain;
+  background-color: transparent;
+  border: none;
   cursor: pointer;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s;
+  padding: 22px 44px 36px 44px;
+  box-shadow: none;
+  overflow: visible;
+  animation: wave-sail 4.5s ease-in-out infinite alternate;
+  transform-origin: top center;
+  transition:
+    transform 0.2s ease,
+    scale 0.2s ease,
+    filter 0.2s ease;
 }
 
-.ship-target-btn:hover {
-  transform: translateY(-5px) scale(1.04);
-  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
-  border-color: #d97706;
+.targets-row button:nth-child(2) {
+  animation-delay: -2.2s;
+  animation-duration: 5s;
 }
 
-.target-sail {
-  font-size: 2.3rem;
+.ship-target-btn .target-sail {
+  display: none;
 }
 
-.target-word {
-  font-family: "Rubik", sans-serif;
-  font-size: 1.75rem;
+.ship-target-btn .target-word {
+  font-family: "Rubik", "Nunito", sans-serif;
+  font-size: 2.8rem;
+  font-weight: 900;
+  color: #2c1604;
+  text-shadow:
+    1px 1px 1px rgba(255, 255, 255, 0.7),
+    0 0 4px rgba(255, 253, 240, 0.6);
+  letter-spacing: 0.5px;
+  z-index: 5;
+  transform: translateY(-6px);
+  margin-bottom: 6px;
+}
+
+.ship-target-btn .target-sub {
+  font-family: "Nunito", sans-serif;
+  font-size: 0.85rem;
   font-weight: 800;
-  color: #1e3a5f;
-}
-
-.target-sub {
-  font-size: 0.8rem;
-  font-weight: 800;
-  color: #b91c1c;
-  background: #fee2e2;
-  padding: 3px 12px;
+  color: #fffbeb;
+  background: linear-gradient(180deg, #92400e 0%, #78350f 100%);
+  border: 1.5px solid #451a03;
   border-radius: 999px;
-  border: 1px solid #ef4444;
+  padding: 3px 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.25);
+  z-index: 5;
+  transform: translateY(-2px);
+  transition: background 0.15s ease;
 }
 
-.cannon-deck {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(11, 25, 44, 0.88);
-  color: #fef3c7;
-  padding: 8px 18px;
-  border-radius: 999px;
-  border: 2px solid #f59e0b;
-  font-weight: 800;
-  font-size: 0.95rem;
+.ship-target-btn:hover:not(:disabled) {
+  animation: none;
+  transform: scale(1.1);
+  scale: 1.1;
+  background: url("images/plachta.png") no-repeat center center;
+  background-size: contain;
+  background-color: transparent;
+  box-shadow: none;
+  border: none;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.35)) brightness(1.05);
 }
 
-/* === MINIHRA 2: PŘETAHOVÁNÍ DO 5 LODNÍCH SUDŮ + PŘES PALUBU === */
+.ship-target-btn:hover .target-sub {
+  background: linear-gradient(180deg, #b45309 0%, #92400e 100%);
+}
+
+.ship-target-btn:focus,
+.ship-target-btn:active:not(:disabled) {
+  background: url("images/plachta.png") no-repeat center center;
+  background-size: contain;
+  background-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.ship-target-btn:active:not(:disabled) {
+  transform: scale(0.96) translateY(2px);
+}
+
+.ship-target-btn.ans-correct {
+  filter: drop-shadow(0 0 12px rgba(34, 197, 94, 0.8)) sepia(0.2)
+    hue-rotate(60deg) saturate(1.4);
+}
+
+.ship-target-btn.ans-wrong {
+  filter: drop-shadow(0 0 12px rgba(220, 38, 38, 0.8)) sepia(0.2)
+    hue-rotate(-20deg) saturate(1.4);
+}
+
+@keyframes wave-sail {
+  0% {
+    transform: rotate(0.8deg) skewX(0.5deg) scaleY(1);
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.22));
+  }
+  25% {
+    transform: rotate(-0.5deg) skewX(-0.4deg) scaleY(0.99);
+  }
+  50% {
+    transform: rotate(1.2deg) skewX(0.8deg) scaleY(1.01);
+    filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.25));
+  }
+  75% {
+    transform: rotate(-0.8deg) skewX(-0.6deg) scaleY(0.98);
+  }
+  100% {
+    transform: rotate(0.6deg) skewX(0.4deg) scaleY(1.01);
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.22));
+  }
+}
+
+@media (max-width: 600px) {
+  .targets-row {
+    gap: 18px;
+    margin-top: 14px;
+  }
+  .ship-target-btn {
+    width: 255px;
+    height: 202px;
+    padding: 15px 24px 24px 24px;
+  }
+  .ship-target-btn .target-word {
+    font-size: 2.05rem;
+  }
+  .ship-target-btn .target-sub {
+    font-size: 0.72rem;
+    padding: 2px 10px;
+  }
+}
+
+/* === MINIHRA 2: PŘETAHOVÁNÍ DO 5 TRUHLIČEK + KOŠ === */
 .drag-words-pool {
   display: flex;
   flex-wrap: wrap;
@@ -633,11 +791,13 @@ h3 {
   font-family: "Rubik", sans-serif;
   font-weight: 700;
   font-size: 1.15rem;
-  color: #451a03;
+  color: #3b2313;
   cursor: grab;
   user-select: none;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
 }
 
 .drag-card:hover {
@@ -650,10 +810,12 @@ h3 {
 }
 
 .drag-card.selected-card {
-  background: #dc2626;
+  background: #f59e0b;
   color: #fff;
   transform: scale(1.06);
-  box-shadow: 0 0 0 3px #fff, 0 6px 14px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
 .five-chests-row {
@@ -661,11 +823,12 @@ h3 {
   grid-template-columns: repeat(5, 1fr);
   gap: 10px;
   margin-bottom: 12px;
+  width: 100%;
 }
 
 .chest-dropzone {
-  background: rgba(255, 251, 235, 0.95);
-  border: 3px dashed #1e3a5f;
+  background: rgba(250, 253, 248, 0.93);
+  border: 3px dashed #2d6a4f;
   border-radius: 20px;
   padding: 14px;
   text-align: center;
@@ -674,9 +837,9 @@ h3 {
 
 .chest-dropzone.drag-over {
   background: #fef9c3;
-  border-color: #d97706;
+  border-color: #16a34a;
   transform: scale(1.03);
-  box-shadow: 0 0 20px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 20px rgba(22, 163, 74, 0.35);
 }
 
 .chest-mini {
@@ -690,7 +853,7 @@ h3 {
 .chest-mini h4 {
   font-family: "Rubik", sans-serif;
   font-size: 0.92rem;
-  color: #1e3a5f;
+  color: #1b4332;
   margin-bottom: 6px;
 }
 
@@ -707,9 +870,9 @@ h3 {
 }
 
 .sorted-badge {
-  background: #bae6fd;
-  border: 1.5px solid #0284c7;
-  color: #0c4a6e;
+  background: #bbf7d0;
+  border: 1.5px solid #16a34a;
+  color: #14532d;
   padding: 4px 10px;
   border-radius: 999px;
   font-weight: 800;
@@ -719,13 +882,14 @@ h3 {
 .trap-zone {
   min-height: 74px;
   padding: 10px 16px;
-  background: rgba(224, 242, 254, 0.94);
-  border: 2.5px dashed #0284c7;
+  background: rgba(254, 242, 242, 0.92);
+  border: 2.5px dashed #dc2626;
+  width: 100%;
 }
 
 .trap-header {
   font-size: 0.92rem;
-  color: #0c4a6e;
+  color: #7f1d1d;
   margin-bottom: 6px;
 }
 
@@ -745,7 +909,7 @@ h3 {
   }
 }
 
-/* === MINIHRA 3: PLAVBA MEZI ÚTESY (15 KROKŮ) === */
+/* === MINIHRA 3: MODERNÍ INTERAKTIVNÍ BLUDIŠTĚ === */
 .maze-layout {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -753,6 +917,7 @@ h3 {
   align-items: center;
   justify-content: center;
   max-width: 820px;
+  width: 100%;
   margin: 0 auto;
 }
 
@@ -768,8 +933,8 @@ h3 {
 }
 
 .maze-controls-card {
-  background: rgba(255, 251, 235, 0.97);
-  border: 3px solid #1e3a5f;
+  background: rgba(250, 253, 248, 0.97);
+  border: 3px solid #2d6a4f;
   border-radius: 20px;
   padding: 16px 20px;
   text-align: center;
@@ -777,9 +942,9 @@ h3 {
 }
 
 .maze-prompt {
-  font-size: 1.22rem;
+  font-size: 1.25rem;
   font-weight: 800;
-  color: #1e3a5f;
+  color: #1b4332;
   margin: 8px 0 14px;
   line-height: 1.35;
 }
@@ -796,12 +961,14 @@ h3 {
   border-radius: 14px;
   padding: 13px 18px;
   font-family: "Nunito", sans-serif;
-  font-size: 1.12rem;
+  font-size: 1.15rem;
   font-weight: 800;
-  color: #451a03;
+  color: #3b2313;
   cursor: pointer;
   box-shadow: 0 4px 0 #78350f;
-  transition: transform 0.12s, background 0.15s;
+  transition:
+    transform 0.12s,
+    background 0.15s;
 }
 
 .maze-sign-btn:hover {
@@ -823,15 +990,16 @@ h3 {
   }
 }
 
-/* === MINIHRA 4: LODNÍ DENÍK KAPITÁNA (4 CHYBY) === */
+/* === MINIHRA 4: DENÍK (4 CHYBY + ODESLÁNÍ) === */
 .book-page {
-  background: #fffbeb;
-  border: 3px solid #92400e;
-  border-radius: 16px;
+  background: #fffef2;
+  border: 2.5px solid #2d6a4f;
+  border-radius: 14px;
   padding: 18px 22px;
   font-size: 1.2rem;
   line-height: 1.85;
-  box-shadow: inset 0 0 22px rgba(180, 83, 9, 0.15);
+  box-shadow: inset 0 0 18px rgba(45, 106, 79, 0.12);
+  width: 100%;
 }
 
 .book-word {
@@ -840,11 +1008,13 @@ h3 {
   margin: 2px 1px;
   border-radius: 8px;
   cursor: pointer;
-  transition: background 0.15s, transform 0.1s;
+  transition:
+    background 0.15s,
+    transform 0.1s;
 }
 
 .book-word:hover {
-  background: rgba(245, 158, 11, 0.25);
+  background: rgba(251, 191, 36, 0.28);
 }
 
 .book-word-selected {
@@ -870,87 +1040,95 @@ h3 {
   font-weight: 800;
 }
 
-/* === NOVÁ MINIHRA 5: PIRÁTSKÉ PŘESMYČKY A TAJNÝ PERGAMEN === */
-.cipher-arena {
+/* === MINIHRA 5: VÁHA / ŠIFRY Z LÁHVE === */
+.scale-arena {
   max-width: 760px;
+  width: 100%;
   margin: 0 auto;
   text-align: center;
 }
 
-.cipher-card {
-  background: rgba(255, 251, 235, 0.97);
-  border: 3px solid #92400e;
-  border-radius: 20px;
-  padding: 20px 24px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+.scale-riddle-card {
+  background: rgba(250, 253, 248, 0.96);
+  border: 3px solid #2d6a4f;
+  border-radius: 18px;
+  padding: 12px 18px;
+  margin-bottom: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
 }
 
-.cipher-clue {
+.scale-riddle-text {
   font-size: 1.15rem;
   font-weight: 800;
-  color: #1e3a5f;
-  margin: 8px 0 14px;
-  line-height: 1.4;
+  color: #1b4332;
+  margin-top: 6px;
+  line-height: 1.35;
 }
 
-.scrambled-tiles {
+.modern-scale-svg {
+  width: 100%;
+  max-width: 470px;
+  max-height: 31vh;
+  height: auto;
+  display: block;
+  margin: 0 auto 8px;
+}
+
+.scale-sacks-row {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 14px 0 18px;
+  gap: 14px;
 }
 
-.letter-tile {
-  width: 44px;
-  height: 48px;
-  background: linear-gradient(180deg, #fef3c7 0%, #f59e0b 100%);
-  border: 2.5px solid #78350f;
-  border-radius: 12px;
+.flour-sack-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  font-family: "Rubik", sans-serif;
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #451a03;
-  box-shadow: 0 4px 0 #78350f;
-}
-
-.cipher-input-row {
-  display: flex;
-  justify-content: center;
   gap: 10px;
-  flex-wrap: wrap;
+  background: linear-gradient(180deg, #ffffff 0%, #fef3c7 100%);
+  border: 3px solid #2d6a4f;
+  border-radius: 18px 18px 24px 24px;
+  padding: 12px 22px;
+  font-family: "Nunito", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #1b4332;
+  cursor: pointer;
+  box-shadow:
+    0 5px 0 #1b4332,
+    0 8px 16px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.12s,
+    background 0.15s;
 }
 
-.cipher-input {
-  width: 260px;
-  padding: 10px 16px;
-  font-family: "Rubik", sans-serif;
-  font-size: 1.25rem;
-  font-weight: 700;
-  text-align: center;
-  border: 2.5px solid #1e3a5f;
-  border-radius: 14px;
-  background: #fff;
-  color: #0f172a;
+.flour-sack-btn:hover {
+  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  transform: translateY(-3px);
 }
 
-.cipher-input:focus {
-  outline: none;
-  border-color: #d97706;
-  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25);
+.flour-sack-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #1b4332;
 }
 
-.cipher-solved-box {
-  margin-top: 14px;
-  background: #dcfce7;
-  border: 2.5px solid #16a34a;
-  border-radius: 16px;
-  padding: 14px 18px;
-  color: #14532d;
+.sack-icon {
+  font-size: 1.35rem;
+}
+
+.scale-answer-panel {
+  background: rgba(236, 253, 245, 0.96);
+  border: 3px solid #16a34a;
+  border-radius: 18px;
+  padding: 14px 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.scale-answer-msg {
+  font-size: 1.08rem;
   font-weight: 800;
+  color: #14532d;
+  margin-bottom: 10px;
 }
 
 /* === KÓDOVÝ ZÁMEK V HORNÍ LIŠTĚ === */
@@ -958,24 +1136,24 @@ h3 {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   padding: 5px 14px;
   border-radius: 999px;
-  border: 1.5px solid #f59e0b;
+  border: 1.5px solid #95d5b2;
 }
 
 .lock-title {
   font-weight: 800;
   font-size: 0.92rem;
-  color: #fde68a;
+  color: #fef08a;
   margin-right: 4px;
 }
 
 .code-digit {
   width: 28px;
   height: 32px;
-  background: #1e3a5f;
-  border: 2px solid #f59e0b;
+  background: #1b4332;
+  border: 2px solid #95d5b2;
   border-radius: 8px;
   display: inline-flex;
   align-items: center;
@@ -983,16 +1161,16 @@ h3 {
   font-family: "Rubik", sans-serif;
   font-weight: 800;
   font-size: 1.05rem;
-  color: #fde68a;
+  color: #a7f3d0;
   transition: all 0.25s ease;
 }
 
 .code-digit.unlocked {
   background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
   border-color: #ffffff;
-  color: #451a03;
+  color: #1b4332;
   transform: scale(1.1);
-  box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.8);
 }
 
 .top-actions {
@@ -1004,14 +1182,19 @@ h3 {
 .player-tag {
   font-weight: 700;
   font-size: 0.92rem;
-  color: #fde68a;
+  color: #d8f3dc;
 }
 
-/* === FINÁLNÍ TRUHLA POKLADŮ === */
+/* === FINÁLNÍ TRUHLA SE ZÁMKEM === */
 .chest-circle {
-  width: 94px;
-  height: 94px;
-  border-color: #f59e0b;
+  width: 98px;
+  height: 98px;
+  border-color: #fbbf24;
+}
+
+.chest-circle img {
+  transform: scale(1.15);
+  object-fit: cover;
 }
 
 .chest-pin.locked {
@@ -1020,7 +1203,9 @@ h3 {
 }
 
 .chest-pin.ready .chest-circle {
-  box-shadow: 0 0 0 4px #fbbf24, 0 0 25px rgba(251, 191, 36, 0.95);
+  box-shadow:
+    0 0 0 4px #fbbf24,
+    0 0 25px rgba(251, 191, 36, 0.95);
   animation: pulseChest 1.5s infinite;
 }
 
@@ -1034,7 +1219,7 @@ h3 {
   }
 }
 
-/* === PRŮVODCE NA MAPĚ (PAPOUŠEK PEPA) === */
+/* === PRŮVODCE NA MAPĚ S BUBLINOU NÁPOVĚDY === */
 .map-guide-widget {
   position: fixed;
   bottom: 22px;
@@ -1047,18 +1232,17 @@ h3 {
 }
 
 .guide-avatar-btn {
-  width: 102px;
-  height: 102px;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
   padding: 0;
   border: 4px solid #ffffff;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 0 4px #d97706;
-  background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.45),
+    0 0 0 4px #2d6a4f;
+  background: #d8f3dc;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 3.3rem;
+  overflow: hidden;
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -1066,12 +1250,19 @@ h3 {
   transform: scale(1.08);
 }
 
+.guide-avatar-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .guide-bubble {
   position: relative;
   max-width: 300px;
-  background: rgba(255, 251, 235, 0.98);
-  color: #1e3a5f;
-  border: 3px solid #d97706;
+  background: rgba(250, 253, 248, 0.97);
+  color: #1b4332;
+  border: 3px solid #2d6a4f;
   border-radius: 20px;
   padding: 14px 32px 14px 16px;
   font-size: 0.95rem;
@@ -1088,10 +1279,10 @@ h3 {
   content: "";
   position: absolute;
   bottom: -12px;
-  right: 42px;
+  right: 46px;
   border-width: 12px 10px 0;
   border-style: solid;
-  border-color: #d97706 transparent transparent transparent;
+  border-color: #2d6a4f transparent transparent transparent;
 }
 
 .bubble-close {
@@ -1102,7 +1293,7 @@ h3 {
   border: none;
   font-size: 1.3rem;
   font-weight: 900;
-  color: #92400e;
+  color: #2d6a4f;
   cursor: pointer;
 }
 
@@ -1116,8 +1307,8 @@ h3 {
   position: relative;
   z-index: 2;
   max-width: 580px;
-  background: #fffbeb;
-  border: 6px double #d97706;
+  background: #fffdf7;
+  border: 6px double #2d6a4f;
   border-radius: 26px;
   padding: 32px;
   text-align: center;
@@ -1133,7 +1324,7 @@ h3 {
   font-family: "Rubik", sans-serif;
   font-size: 2rem;
   font-weight: 800;
-  color: #b91c1c;
+  color: #2d6a4f;
   margin: 12px 0;
   border-bottom: 2px dashed #d97706;
   display: inline-block;
@@ -1156,7 +1347,7 @@ h3 {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 25, 44, 0.78);
+  background: rgba(12, 26, 16, 0.75);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -1166,8 +1357,8 @@ h3 {
 }
 
 .modal-card {
-  background: #fffbeb;
-  border: 3px solid #d97706;
+  background: #fafdf8;
+  border: 3px solid #2d6a4f;
   border-radius: 24px;
   max-width: 440px;
   width: 100%;
@@ -1176,15 +1367,28 @@ h3 {
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
 }
 
-.modal-emoji-hero {
-  font-size: 3.6rem;
-  margin-bottom: 8px;
+.modal-chest-img {
+  width: 110px;
+  height: 110px;
+  border-radius: 20px;
+  object-fit: cover;
+  border: 3px solid #d97706;
+  margin-bottom: 10px;
+}
+
+.modal-guide-img {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #2d6a4f;
+  margin-bottom: 10px;
 }
 
 .modal-text {
   font-size: 1.02rem;
   line-height: 1.5;
-  color: #334155;
+  color: #2d3a30;
   margin: 10px 0 18px;
 }
 
@@ -1196,10 +1400,10 @@ h3 {
   font-weight: 800;
   letter-spacing: 8px;
   text-align: center;
-  border: 3px solid #1e3a5f;
+  border: 3px solid #2d6a4f;
   border-radius: 14px;
   background: #fff;
-  color: #1e3a5f;
+  color: #1b4332;
 }
 
 @media print {
@@ -1219,5 +1423,21 @@ h3 {
   }
   .diploma-card button {
     display: none;
+  }
+}
+
+/* === POSUVNÍK SE OBJEVÍ AŽ PŘI ZMENŠENÍ OKNA POD 760 px NA VÝŠKU === */
+@media (max-height: 700px) {
+  html,
+  body {
+    height: auto;
+    min-height: 100vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .map-wrapper {
+    height: 100vh;
+    overflow: hidden;
   }
 }

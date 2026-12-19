@@ -17,7 +17,16 @@
     <header id="top-bar" class="top-bar hidden">
       <div class="top-left">
         <span class="game-title">
-          <span class="title-icon-badge">🦜</span>
+          <img
+            src="images/papousek-pruvodce.png"
+            alt="Papoušek Pepa"
+            class="title-icon"
+            onerror="
+              this.style.display = 'none';
+              this.nextElementSibling.style.display = 'inline-flex';
+            "
+          />
+          <span class="title-icon-badge" style="display: none">🦜</span>
           Pirátská výprava (Vyjmenovaná slova po P)
         </span>
         <button
@@ -64,12 +73,22 @@
     <!-- POTVRZOVACÍ OKNO PŘI OPUŠTĚNÍ HRY -->
     <div id="modal-leave-game" class="modal-backdrop hidden">
       <div class="modal-card">
-        <div class="modal-emoji-hero">🦜</div>
+        <img
+          src="images/papousek-pruvodce.png"
+          alt="Papoušek Pepa"
+          class="modal-guide-img"
+          onerror="
+            this.style.display = 'none';
+            this.nextElementSibling.style.display = 'block';
+          "
+        />
+        <div class="modal-emoji-hero" style="display: none">🦜</div>
         <h3>Opravdu chceš plavbu ukončit?</h3>
         <p class="modal-text">
           Když se teď vrátíš na výběr plavby,
-          <strong>ztratíš všechny splněné ostrovní úkoly a nasbírané číslice</strong>!
-          Přístupový kód ti ale zůstane aktivní.
+          <strong
+            >ztratíš všechny splněné ostrovní úkoly a nasbírané číslice</strong
+          >! Přístupový kód ti ale zůstane aktivní.
         </p>
         <div
           style="
@@ -93,12 +112,21 @@
     <section id="screen-login" class="screen intro-hero">
       <div class="intro-overlay"></div>
       <div class="intro-card">
-        <div class="intro-avatar-circle">🏴‍☠️</div>
+        <img
+          src="images/papousek-pruvodce.png"
+          alt="Papoušek Pepa"
+          class="intro-avatar"
+          onerror="
+            this.style.display = 'none';
+            this.nextElementSibling.style.display = 'flex';
+          "
+        />
+        <div class="intro-avatar-circle" style="display: none">🏴‍☠️</div>
         <div class="intro-badge">✨ Vyjmenovaná slova po P ✨</div>
         <h1>Nalodění na pirátskou loď</h1>
         <p class="intro-story">
           Zadej své jméno a přístupový kód od paní učitelky. Pak vyplujeme na
-          ostrovy za pokladem kapitána Pýchače!
+          ostrovy za pokladem kapitána Pyska!
         </p>
 
         <div class="intro-form">
@@ -134,12 +162,21 @@
       <div class="intro-overlay"></div>
       <div class="hub-card">
         <div class="hub-header">
-          <div class="intro-avatar-circle">🦜</div>
+          <img
+            src="images/papousek-pruvodce.png"
+            alt="Papoušek Pepa"
+            class="intro-avatar"
+            onerror="
+              this.style.display = 'none';
+              this.nextElementSibling.style.display = 'flex';
+            "
+          />
+          <div class="intro-avatar-circle" style="display: none">🦜</div>
           <div class="intro-badge" id="hub-user-badge">
             Vítej na palubě, Plavčíku!
           </div>
           <h2>Vyber si svou pirátskou výpravu</h2>
-          <p class="intro-story" style="margin-bottom: 14px">
+          <p class="intro-story" style="margin-bottom: 10px">
             Popletený <strong>pirát Piskloun</strong> přeházel písmenka
             <strong>I / Í</strong> a <strong>Y / Ý</strong> po souhlásce
             <strong>P</strong> a zamkl truhlu s pokladem. Vyber si plavbu:
@@ -147,12 +184,11 @@
         </div>
 
         <div class="hub-grid">
-          <!-- AKTIVNÍ HRA (4. TŘÍDA) -->
           <div class="hub-option-card active-mode">
             <div class="mode-tag">🏴‍☠️ Pirátská výprava • 4. třída</div>
             <h3>Poklad ostrova Netopýrů</h3>
             <p>
-              5 přístavů s novými úkoly, sbírání číslic kódu a odemčení
+              Plná verze hry – 5 přístavů, sbírání číslic kódu a odemčení
               pirátské truhly s papouškem Pepou.
             </p>
             <button
@@ -164,42 +200,44 @@
             </button>
           </div>
 
-          <!-- PŘIPRAVENO: LEHČÍ VERZE -->
-          <div class="hub-option-card coming-soon">
-            <div class="mode-tag mode-tag-soft">⛵ Klidná zátoka • Začátečníci</div>
+          <div class="hub-option-card active-mode">
+            <div class="mode-tag mode-tag-soft">
+              ⛵ Klidná zátoka • 3. třída
+            </div>
             <h3>Plavba pro plavčíky</h3>
             <p>
-              Kratší úkoly se základními vyjmenovanými slovy po P a větší
-              pomocí papouška Pepy.
+              Lehčí a kratší verze hry – méně úkolů na každém stanovišti i méně
+              chytáků v podpalubí.
             </p>
             <button
-              class="btn-wood"
+              class="btn-primary"
               style="width: 100%; margin-top: auto"
-              disabled
+              onclick="launchEscapeGame('easy')"
             >
-              Připravujeme 🛠️
+              Vyplout lehce ⛵
             </button>
           </div>
 
-          <!-- PŘIPRAVENO: TRENAŽÉR -->
-          <div class="hub-option-card coming-soon">
-            <div class="mode-tag mode-tag-trainer">🎯 Dělostřelecký trénink</div>
+          <div class="hub-option-card active-mode">
+            <div class="mode-tag mode-tag-trainer">
+              🎯 Dělostřelecký trénink
+            </div>
             <h3>Pirátský trenažér přístavů</h3>
             <p>
-              Rychlé procvičování jednotlivých miniher bez sbírání kódu a
+              Samostatné procvičování jednotlivých miniher bez sbírání kódu a
               finální truhly.
             </p>
             <button
-              class="btn-wood"
+              class="btn-primary"
               style="width: 100%; margin-top: auto"
-              disabled
+              onclick="window.location.href = 'trenazer.html'"
             >
-              Připravujeme 🛠️
+              Otevřít trenažér 🎯
             </button>
           </div>
         </div>
 
-        <div style="margin-top: 16px">
+        <div style="margin-top: 12px; display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap;">
           <button
             class="btn-wood btn-small"
             onclick="logoutToLogin()"
@@ -207,59 +245,25 @@
           >
             🔄 Změnit plavčíka / kód
           </button>
+          <button
+            class="btn-wood btn-small"
+            onclick="window.location.href='vysledky.html'"
+            title="Zobrazit výsledky plaveb"
+          >
+            📊 Výsledky
+          </button>
+          <span id="hub-total-plays" style="font-size: 0.85rem; font-weight: 800; color: #92400e;"></span>
         </div>
-      </div>
     </section>
 
-    <!-- 3. HLAVNÍ PIRÁTSKÁ MAPA (ČISTĚ VEKTOROVÁ – BEZ EXTERNÍCH OBRÁZKŮ) -->
+    <!-- 3. HLAVNÍ PIRÁTSKÁ MAPA -->
     <section id="screen-map" class="screen hidden">
       <div class="map-wrapper">
-        <svg viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" class="pirate-map-svg">
-          <defs>
-            <radialGradient id="seaGrad" cx="50%" cy="50%" r="70%">
-              <stop offset="0%" stop-color="#0ea5e9" />
-              <stop offset="65%" stop-color="#0369a1" />
-              <stop offset="100%" stop-color="#0c4a6e" />
-            </radialGradient>
-            <linearGradient id="sandGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#fef08a" />
-              <stop offset="100%" stop-color="#eab308" />
-            </linearGradient>
-            <linearGradient id="jungleGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#4ade80" />
-              <stop offset="100%" stop-color="#15803d" />
-            </linearGradient>
-          </defs>
-
-          <!-- Moře a vlny -->
-          <rect width="1200" height="700" fill="url(#seaGrad)" />
-          <g stroke="rgba(255,255,255,0.16)" stroke-width="3" fill="none" stroke-linecap="round">
-            <path d="M80 120 Q110 105 140 120 T200 120" />
-            <path d="M950 140 Q980 125 1010 140 T1070 140" />
-            <path d="M120 580 Q150 565 180 580 T240 580" />
-            <path d="M920 600 Q950 585 980 600 T1040 600" />
-          </g>
-
-          <!-- Hlavní ostrov pokladů -->
-          <path d="M180,450 C140,330 230,190 420,175 C560,165 650,210 780,185 C930,155 1060,240 1040,390 C1020,540 870,595 700,575 C540,555 440,610 290,565 C210,540 205,510 180,450 Z"
-                fill="url(#sandGrad)" stroke="#b45309" stroke-width="6" />
-          <!-- Vnitrozemí ostrova -->
-          <path d="M235,435 C205,340 280,225 435,215 C555,205 645,245 765,225 C890,200 995,265 980,385 C965,505 835,550 695,532 C550,515 450,560 325,525 C255,505 250,480 235,435 Z"
-                fill="url(#jungleGrad)" opacity="0.92" />
-
-          <!-- Přerušovaná pirátská trasa -->
-          <path d="M230 480 Q360 540 580 485 T930 510 T560 330 T240 265 T920 245"
-                fill="none" stroke="#991b1b" stroke-width="5" stroke-dasharray="14 12" stroke-linecap="round" />
-
-          <!-- Dekorace ostrova: Sopka, palmy, kompas -->
-          <polygon points="620,250 665,175 710,250" fill="#57534e" stroke="#292524" stroke-width="3" />
-          <polygon points="652,197 665,175 678,197" fill="#ef4444" />
-          <text x="410" y="290" font-size="38">🌴</text>
-          <text x="745" y="420" font-size="38">🌴</text>
-          <text x="340" y="420" font-size="34">🌴</text>
-          <text x="1080" y="610" font-size="54" opacity="0.75">🧭</text>
-          <text x="105" y="210" font-size="48" opacity="0.8">⛵</text>
-        </svg>
+        <img
+          src="images/mapa-ostrova.jpg"
+          alt="Mapa ostrova pokladů"
+          class="map-bg"
+        />
 
         <button
           class="map-pin"
@@ -268,7 +272,15 @@
           onclick="openStation(1)"
         >
           <div class="pin-circle">
-            <span class="pin-emoji">💣</span>
+            <img
+              src="images/ikona-1.png"
+              alt="1. Pirátská děla"
+              onerror="
+                this.style.display = 'none';
+                this.nextElementSibling.style.display = 'block';
+              "
+            />
+            <span class="pin-fallback">💣</span>
           </div>
           <span class="pin-label">1. Pirátská děla</span>
           <span class="pin-check hidden">✔</span>
@@ -281,7 +293,15 @@
           onclick="openStation(2)"
         >
           <div class="pin-circle">
-            <span class="pin-emoji">🛢️</span>
+            <img
+              src="images/ikona-2.png"
+              alt="2. Lodní podpalubí"
+              onerror="
+                this.style.display = 'none';
+                this.nextElementSibling.style.display = 'block';
+              "
+            />
+            <span class="pin-fallback">🛢️</span>
           </div>
           <span class="pin-label">2. Lodní podpalubí</span>
           <span class="pin-check hidden">✔</span>
@@ -294,7 +314,15 @@
           onclick="openStation(3)"
         >
           <div class="pin-circle">
-            <span class="pin-emoji">🏴‍☠️</span>
+            <img
+              src="images/ikona-3.png"
+              alt="3. Úžina útesů"
+              onerror="
+                this.style.display = 'none';
+                this.nextElementSibling.style.display = 'block';
+              "
+            />
+            <span class="pin-fallback">🏴‍☠️</span>
           </div>
           <span class="pin-label">3. Úžina útesů</span>
           <span class="pin-check hidden">✔</span>
@@ -307,7 +335,15 @@
           onclick="openStation(4)"
         >
           <div class="pin-circle">
-            <span class="pin-emoji">📜</span>
+            <img
+              src="images/ikona-4.png"
+              alt="4. Kapitánův deník"
+              onerror="
+                this.style.display = 'none';
+                this.nextElementSibling.style.display = 'block';
+              "
+            />
+            <span class="pin-fallback">📜</span>
           </div>
           <span class="pin-label">4. Kapitánův deník</span>
           <span class="pin-check hidden">✔</span>
@@ -320,7 +356,15 @@
           onclick="openStation(5)"
         >
           <div class="pin-circle">
-            <span class="pin-emoji">🗝️</span>
+            <img
+              src="images/ikona-5.png"
+              alt="5. Šifry z láhve"
+              onerror="
+                this.style.display = 'none';
+                this.nextElementSibling.style.display = 'block';
+              "
+            />
+            <span class="pin-fallback">🗝️</span>
           </div>
           <span class="pin-label">5. Šifry z láhve</span>
           <span class="pin-check hidden">✔</span>
@@ -333,7 +377,15 @@
           onclick="openChestModal()"
         >
           <div class="pin-circle chest-circle">
-            <span class="pin-emoji">💰</span>
+            <img
+              src="images/ikona-6.png"
+              alt="Truhla pokladů"
+              onerror="
+                this.style.display = 'none';
+                this.nextElementSibling.style.display = 'block';
+              "
+            />
+            <span class="pin-fallback">💰</span>
           </div>
           <span class="pin-label" id="chest-label"
             >🔒 Truhla pokladů (0/5)</span
@@ -367,7 +419,8 @@
         </button>
         <strong>🦜 Papoušek Pepa:</strong>
         <p id="guide-hint">
-          Klikni na některý z 5 přístavů na mapě ostrova a ulov všechny číslice kódu k truhle!
+          Klikni na některý z 5 přístavů na mapě ostrova a ulov všechny číslice
+          kódu k truhle!
         </p>
       </div>
       <button
@@ -375,7 +428,15 @@
         onclick="toggleGuideHint()"
         title="Klikni pro radu papouška Pepy"
       >
-        🦜
+        <img
+          src="images/papousek-pruvodce.png"
+          alt="Papoušek Pepa"
+          onerror="
+            this.style.display = 'none';
+            this.nextElementSibling.style.display = 'inline';
+          "
+        />
+        <span style="display: none">🦜</span>
       </button>
     </div>
 
@@ -414,7 +475,16 @@
     <!-- MODÁLNÍ OKNO FINÁLNÍ TRUHLY -->
     <div id="modal-chest" class="modal-backdrop hidden">
       <div class="modal-card">
-        <div class="modal-emoji-hero">💎</div>
+        <img
+          src="images/truhla-pokladu.png"
+          alt="Truhla s pokladem"
+          class="modal-chest-img"
+          onerror="
+            this.style.display = 'none';
+            this.nextElementSibling.style.display = 'block';
+          "
+        />
+        <div class="modal-emoji-hero" style="display: none">💎</div>
         <h3>Odemkni truhlu s pokladem</h3>
         <p class="modal-text">
           Zadej 5místný kód, který jsi získal na ostrovech po P:
