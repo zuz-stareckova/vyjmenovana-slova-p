@@ -488,16 +488,19 @@ function renderCannon(container) {
   const questions =
     state.mode === "easy" ? allQuestions.slice(0, 8) : allQuestions;
   let idx = 0;
+  let answered = false;
 
   function draw() {
     const q = questions[idx];
     state.currentHint = q.hint;
-    state.hasAttemptedCurrent = false;
+    state.hasAttemptedCurrent = false; // papoušek poradí až po pokusu
+    answered = false;
+
     container.innerHTML = `
       <div class="cannon-arena">
         <div class="cannon-sentence-card">
           <div class="step-counter">Výstřel ${idx + 1} z ${questions.length}</div>
-          <div>${q.sentence}</div>
+          <div id="cannon-sentence-text">${q.sentence}</div>
         </div>
         <div class="targets-row">
           ${q.options
@@ -511,16 +514,51 @@ function renderCannon(container) {
             )
             .join("")}
         </div>
-        <div class="cannon-deck">💣 Pirátské dělo nabito • Vyber správný cíl!</div>
+        <div class="cannon-deck" id="cannon-deck-status">💣 Pirátské dělo nabito • Vyber správný cíl!</div>
+        <div id="cannon-next-wrap" style="text-align:center; margin-top: 12px;" class="hidden"></div>
       </div>`;
+
     container.querySelectorAll(".ship-target-btn").forEach((btn) => {
       btn.onclick = () => {
+        if (answered) return;
+
         if (btn.dataset.val === q.correct) {
+          answered = true;
           playSuccess();
-          idx++;
-          if (idx < questions.length) {
-            document.getElementById("station-feedback").classList.add("hidden");
-            draw();
+
+          // Doplní správné slovo přímo do věty a zvýrazní ho
+          const filledSentence = q.sentence.replace(
+            "___",
+            `<span class="cannon-filled-word">${q.correct}</span>`,
+          );
+          const textEl = document.getElementById("cannon-sentence-text");
+          if (textEl) textEl.innerHTML = filledSentence;
+
+          // Zvýrazní správnou plachtu a zablokuje obě tlačítka
+          container.querySelectorAll(".ship-target-btn").forEach((b) => {
+            b.disabled = true;
+            if (b.dataset.val === q.correct) b.classList.add("ans-correct");
+          });
+
+          const deckEl = document.getElementById("cannon-deck-status");
+          if (deckEl)
+            deckEl.textContent = "🎯 Přímý zásah! Přečti si celou větu:";
+
+          showFeedback(`✅ Správně! ${q.hint}`, true);
+
+          if (idx + 1 < questions.length) {
+            const nextWrap = document.getElementById("cannon-next-wrap");
+            if (nextWrap) {
+              nextWrap.classList.remove("hidden");
+              nextWrap.innerHTML = `<button class="btn-primary" id="btn-cannon-next">Další výstřel (${idx + 2}/${questions.length}) ➡</button>`;
+              document.getElementById("btn-cannon-next").onclick = () => {
+                idx++;
+                document
+                  .getElementById("station-feedback")
+                  ?.classList.add("hidden");
+                draw();
+              };
+            }
           } else {
             completeStation(1);
           }
@@ -532,6 +570,8 @@ function renderCannon(container) {
             `ve větě „${q.sentence}“ patří slovo „${q.correct}“`,
           );
           playError();
+          btn.classList.add("ans-wrong");
+          setTimeout(() => btn.classList.remove("ans-wrong"), 500);
           showFeedback(
             "Dělová koule minula cíl! Zkus druhou plachtu (nebo klikni na papouška Pepu).",
             false,
